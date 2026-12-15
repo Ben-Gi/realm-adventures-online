@@ -4,531 +4,397 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#141829" />
-  <title>Realm Adventures Mobile</title>
+  <meta name="theme-color" content="#120d0a" />
+  <title>Realm Adventures 3D — Dragon Nest Open World</title>
   <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
-      --bg-dark: #0f1221;
-      --card-cream: #f5ead6;
-      --card-border: #d7c09d;
-      --card-inner: #efe0c6;
-      --ink: #3c2a1e;
-      --ink-muted: #7a634d;
-      --gold: #ffae19;
-      --gold-dark: #c97a00;
-      --green: #38b000;
-      --red: #e5383b;
-      --purple: #7209b7;
-      --nav-bg: #181d33;
+      --gold: #ffd166;
+      --orange: #f77f00;
+      --cream: #f5ead6;
+      --cream-border: #d4b88c;
+      --ink: #382618;
     }
-
     * {
       box-sizing: border-box;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
       font-family: 'Trebuchet MS', system-ui, -apple-system, sans-serif;
     }
-
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background: #070913;
-      overflow: hidden;
-      display: flex;
-      justify-content: center;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0c0908; color: #fff;
     }
 
-    /* Portrait Mobile Shell (locks to phone aspect on PC, fills 100% on phone) */
-    .phone-shell {
-      position: relative;
-      width: 100%;
-      max-width: 450px;
-      height: 100dvh;
-      background: var(--bg-dark);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 0 40px rgba(0,0,0,0.85);
+    #canvas3d {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    }
+    #fxLayer {
+      position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden;
     }
 
     /* LOGIN SCREEN */
-    .login-screen {
-      position: absolute;
-      inset: 0;
-      z-index: 100;
-      background: radial-gradient(circle at 50% 28%, #2a3566 0%, #0d1021 75%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
+    .login-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at 50% 25%, rgba(62,39,25,0.92), rgba(11,9,14,0.98));
+      display: flex; align-items: center; justify-content: center; padding: 20px;
     }
-
-    .logo-badge {
-      background: linear-gradient(180deg, #ffd166, #f77f00);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      font-size: 30px;
-      font-weight: 900;
-      text-align: center;
-      letter-spacing: 0.5px;
-      margin-bottom: 6px;
-      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6));
+    .login-card {
+      width: 100%; max-width: 400px;
+      background: var(--cream); color: var(--ink);
+      border: 4px solid var(--cream-border); border-radius: 22px;
+      padding: 20px; box-shadow: 0 18px 45px rgba(0,0,0,0.8);
     }
-
-    .cream-modal {
-      width: 100%;
-      background: var(--card-cream);
-      border: 4px solid var(--card-border);
-      border-radius: 20px;
-      padding: 20px;
-      color: var(--ink);
-      box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+    .cls-row {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 14px;
     }
-
-    .class-picker {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      margin: 12px 0 16px;
+    .cls-pick {
+      background: #efe0c6; border: 2px solid var(--cream-border);
+      border-radius: 12px; padding: 8px 2px; text-align: center; cursor: pointer;
     }
-
-    .cls-card {
-      background: var(--card-inner);
-      border: 2px solid var(--card-border);
-      border-radius: 12px;
-      padding: 8px 2px;
-      text-align: center;
-      cursor: pointer;
-      transition: transform 0.12s;
+    .cls-pick.active {
+      background: #ffe5b4; border-color: var(--orange); transform: translateY(-2px);
     }
-
-    .cls-card.active {
-      border-color: #f77f00;
-      background: #ffe8bd;
-      transform: translateY(-3px);
-      box-shadow: 0 4px 10px rgba(247, 127, 0, 0.3);
+    .inp {
+      width: 100%; padding: 11px 13px; border-radius: 12px;
+      border: 2px solid var(--cream-border); background: #fff9ee;
+      color: var(--ink); font-weight: 800; font-size: 14px; outline: none;
     }
-
-    .cls-card .emo { font-size: 22px; display: block; }
-    .cls-card .lbl { font-size: 10px; font-weight: 800; color: var(--ink); }
-
-    .whoa-input {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 2px solid var(--card-border);
-      background: #fff9ee;
-      color: var(--ink);
-      font-weight: 700;
-      font-size: 15px;
-      outline: none;
-    }
-
-    .whoa-btn {
-      width: 100%;
-      padding: 13px;
-      border-radius: 14px;
-      border: none;
-      border-bottom: 4px solid var(--gold-dark);
-      background: linear-gradient(180deg, #ffc43d 0%, #f77f00 100%);
-      color: #fff;
-      font-weight: 900;
-      font-size: 16px;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.45);
-      cursor: pointer;
-    }
-
-    .whoa-btn:active { transform: translateY(2px); border-bottom-width: 2px; }
-    .whoa-btn.green {
-      background: linear-gradient(180deg, #52b788, #2d6a4f);
-      border-bottom-color: #1b4332;
-    }
-    .whoa-btn.blue {
-      background: linear-gradient(180deg, #4cc9f0, #4361ee);
-      border-bottom-color: #2b3eb1;
-    }
-
-    /* TOP HUD BAR */
-    .top-hud {
-      background: linear-gradient(180deg, #1b223d 0%, #12172b 100%);
-      border-bottom: 2px solid #2b355c;
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 15;
-    }
-
-    .avatar-pill {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .avatar-circle {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #ffd166, #f77f00);
-      border: 2px solid #fff3d1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
-    }
-
-    .power-badge {
-      font-size: 11px;
-      color: #ffd166;
-      font-weight: 900;
-    }
-
-    .res-pills {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-
-    .res-pill {
-      background: rgba(9, 13, 26, 0.85);
-      border: 1px solid #33416e;
-      border-radius: 999px;
-      padding: 4px 9px;
-      font-size: 12px;
-      font-weight: 800;
-      color: #f8fafc;
-    }
-
-    /* GRAPHICAL 2D BATTLE STAGE */
-    .stage-wrap {
-      position: relative;
-      width: 100%;
-      height: 43%;
-      min-height: 265px;
-      background: #101629;
-      border-bottom: 3px solid #2d3861;
-      overflow: hidden;
-    }
-
-    canvas#gameCanvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    .stage-banner {
-      position: absolute;
-      top: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(13, 18, 35, 0.82);
-      border: 1.5px solid rgba(255, 209, 102, 0.55);
-      border-radius: 999px;
-      padding: 4px 14px;
-      color: #ffd166;
-      font-size: 12px;
-      font-weight: 900;
-      white-space: nowrap;
-      pointer-events: none;
-    }
-
-    .boss-hud {
-      position: absolute;
-      top: 36px;
-      left: 10%;
-      width: 80%;
-      pointer-events: none;
-    }
-
-    .boss-hp-track {
-      height: 12px;
-      background: rgba(0,0,0,0.65);
-      border: 1.5px solid #ffd166;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-
-    .boss-hp-fill {
-      height: 100%;
-      width: 100%;
-      background: linear-gradient(90deg, #ff4d6d, #ff9f1c);
-      transition: width 0.25s ease-out;
-    }
-
-    /* SKILL HOTBAR ON BOTTOM OF CANVAS */
-    .skill-bar {
-      position: absolute;
-      bottom: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 10px;
-      z-index: 10;
-    }
-
-    .skill-slot {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: radial-gradient(circle, #2a365f, #131930);
-      border: 2px solid #ffd166;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      font-size: 17px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.6);
-      position: relative;
-    }
-
-    .skill-slot span {
-      font-size: 8px;
-      font-weight: 800;
-      color: #ffd166;
-      margin-top: -2px;
-    }
-
-    /* LOWER CONTENT DRAWER (WHOA CREAM PARCHMENT STYLE) */
-    .drawer {
-      flex: 1;
-      background: var(--card-cream);
-      color: var(--ink);
-      overflow-y: auto;
-      padding: 12px;
-    }
-
-    .section-title {
-      font-size: 13px;
-      font-weight: 900;
-      text-transform: uppercase;
-      color: var(--ink-muted);
-      letter-spacing: 0.6px;
-      margin: 0 0 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .parchment-card {
-      background: var(--card-inner);
-      border: 2px solid var(--card-border);
-      border-radius: 14px;
-      padding: 10px;
-      margin-bottom: 10px;
-    }
-
-    .stat-pills {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-
-    .s-pill {
-      background: #fff9ee;
-      border: 1.5px solid var(--card-border);
-      border-radius: 10px;
-      padding: 6px 8px;
-      font-size: 11px;
-    }
-
-    .s-pill b { display: block; font-size: 13px; color: #b45309; }
-
-    .bucket-strip {
-      background: linear-gradient(90deg, #fff3d6, #ffe5b4);
-      border: 1.5px solid #e6b86a;
-      border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 11.5px;
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-      font-weight: 800;
-    }
-
-    .gear-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .gear-slot {
-      background: #fff9ee;
-      border: 2px solid var(--card-border);
-      border-radius: 12px;
-      padding: 8px;
-      font-size: 11px;
-      position: relative;
-    }
-
-    .mode-card {
-      background: #fff9ee;
-      border: 2px solid var(--card-border);
-      border-radius: 14px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .mode-card .m-title { font-weight: 900; font-size: 14px; color: var(--ink); }
-    .mode-card .m-sub { font-size: 11px; color: var(--ink-muted); }
-
-    .mini-btn {
-      padding: 7px 12px;
-      border-radius: 10px;
-      border: none;
-      border-bottom: 3px solid var(--gold-dark);
+    .btn-main {
+      width: 100%; padding: 13px; border-radius: 14px; border: none;
+      border-bottom: 4px solid #b55400;
       background: linear-gradient(180deg, #ffc43d, #f77f00);
-      color: #fff;
-      font-weight: 900;
-      font-size: 12px;
-      cursor: pointer;
+      color: #fff; font-weight: 900; font-size: 16px; cursor: pointer;
     }
 
-    .mini-btn.green {
-      background: linear-gradient(180deg, #52b788, #2d6a4f);
-      border-bottom-color: #1b4332;
+    /* TOP LEFT PROFILE & CP PILL (LIKE VIDEO) */
+    .top-left-hud {
+      position: fixed; top: 10px; left: 10px; z-index: 15;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .hero-pill {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(15, 14, 20, 0.78);
+      border: 1.5px solid rgba(255, 209, 102, 0.55);
+      border-radius: 999px; padding: 4px 12px 4px 5px;
+      backdrop-filter: blur(4px);
+    }
+    .hero-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, #ffd166, #ea580c);
+      border: 2px solid #fff; display: flex; align-items: center;
+      justify-content: center; font-size: 19px;
+    }
+    .hp-mini-track {
+      width: 96px; height: 6px; background: rgba(0,0,0,0.65);
+      border-radius: 4px; overflow: hidden; margin-top: 2px;
+    }
+    .hp-mini-fill {
+      height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #4ade80);
     }
 
-    /* BOTTOM NAVIGATION TAB BAR */
-    .bottom-nav {
-      height: 62px;
-      background: var(--nav-bg);
-      border-top: 2px solid #2d3861;
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      padding-bottom: env(safe-area-inset-bottom);
-      z-index: 20;
+    .menu-btn {
+      background: linear-gradient(180deg, #ffd166, #f77f00);
+      color: #2b1700; border: 2px solid #fff3d1; border-radius: 12px;
+      padding: 6px 11px; font-weight: 900; font-size: 12px; cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5); width: fit-content;
     }
 
-    .nav-btn {
-      background: none;
-      border: none;
-      color: #8d99ae;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 800;
-      gap: 2px;
-      cursor: pointer;
+    /* TOP RIGHT MINIMAP RADAR (DEATHSHADE II) */
+    .minimap-box {
+      position: fixed; top: 10px; right: 10px; z-index: 15;
+      width: 108px; background: rgba(16, 15, 22, 0.82);
+      border: 1.5px solid rgba(255, 209, 102, 0.5);
+      border-radius: 12px; padding: 5px; text-align: center;
+    }
+    #minimapCanvas {
+      width: 96px; height: 76px; border-radius: 8px; background: #261b14; display: block;
+    }
+    .zone-label {
+      font-size: 10px; font-weight: 800; color: #ffd166; margin-top: 2px;
     }
 
-    .nav-btn .ico { font-size: 20px; transition: transform 0.15s; }
-    .nav-btn.active { color: #ffd166; }
-    .nav-btn.active .ico { transform: translateY(-3px) scale(1.12); }
+    /* TOP CENTER MULTI-BAR BOSS HUD (x35 LIKE WRATH TYRANNOSAUR CHIEF) */
+    .boss-top-bar {
+      position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+      width: min(74vw, 310px); z-index: 14; pointer-events: none; display: none;
+    }
+    .boss-title-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 900; text-shadow: 0 2px 4px #000; margin-bottom: 3px;
+    }
+    .boss-bar-outer {
+      height: 13px; background: rgba(0,0,0,0.75);
+      border: 1.5px solid #ffd166; border-radius: 8px; overflow: hidden;
+    }
+    .boss-bar-inner {
+      height: 100%; width: 100%;
+      background: linear-gradient(90deg, #ef4444, #f97316);
+      transition: width 0.12s linear;
+    }
 
-    .tab-pane { display: none; }
-    .tab-pane.active { display: block; }
+    /* LEFT LIVE DPS METER (DURATION & B/s RANKING) */
+    .dps-meter {
+      position: fixed; left: 10px; top: 165px; z-index: 14;
+      width: 148px; background: rgba(12, 12, 18, 0.72);
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 10px;
+      padding: 7px 8px; font-size: 10.5px; pointer-events: none; display: none;
+    }
+    .dps-row {
+      display: flex; justify-content: space-between; padding: 2px 0;
+      color: #f1f5f9; font-weight: 700;
+    }
 
-    /* TOAST LOOT POPUP */
-    .loot-toast {
-      position: absolute;
-      top: 66px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #fff9ee;
-      border: 3px solid #f77f00;
-      border-radius: 14px;
-      padding: 8px 14px;
-      color: var(--ink);
-      font-size: 12px;
-      font-weight: 900;
-      z-index: 60;
-      box-shadow: 0 8px 25px rgba(0,0,0,0.65);
-      display: none;
-      white-space: nowrap;
+    /* FLOATING 3D NAMEPLATES & BIG YELLOW CRIT NUMBERS */
+    .nameplate-3d {
+      position: absolute; transform: translate(-50%, -100%);
+      text-align: center; white-space: nowrap; pointer-events: none;
+    }
+    .dmg-popup {
+      position: absolute; transform: translate(-50%, -50%);
+      font-weight: 900; pointer-events: none;
+      text-shadow: 0 2px 0 #000, 0 -1px 0 #000, 2px 0 0 #000, -2px 0 0 #000;
+      animation: floatUp 0.85s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -30%) scale(0.75); }
+      25% { transform: translate(-50%, -85%) scale(1.18); }
+      100% { opacity: 0; transform: translate(-50%, -155%) scale(0.95); }
+    }
+
+    /* BOTTOM CONTROLS: VIRTUAL JOYSTICK + SKILL RING + LIVE CHAT */
+    .joystick-zone {
+      position: fixed; left: 16px; bottom: 92px;
+      width: 112px; height: 112px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.09);
+      border: 2px solid rgba(255, 209, 102, 0.38);
+      z-index: 18; touch-action: none;
+    }
+    .joystick-knob {
+      position: absolute; left: 34px; top: 34px;
+      width: 42px; height: 42px; border-radius: 50%;
+      background: radial-gradient(circle, #ffd166, #f77f00);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.6); pointer-events: none;
+    }
+
+    .skills-cluster {
+      position: fixed; right: 14px; bottom: 92px;
+      display: flex; gap: 8px; align-items: flex-end; z-index: 18;
+    }
+    .skill-circle {
+      width: 50px; height: 50px; border-radius: 50%;
+      background: radial-gradient(circle, #2a3558, #101526);
+      border: 2.5px solid #ffd166; color: #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 19px; cursor: pointer; position: relative;
+      box-shadow: 0 5px 14px rgba(0,0,0,0.7);
+    }
+    .skill-circle:active { transform: scale(0.92); }
+    .skill-cd {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: rgba(0,0,0,0.72); color: #ffd166;
+      display: none; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 900;
+    }
+    .auto-pill {
+      padding: 7px 10px; border-radius: 999px;
+      background: rgba(16, 20, 34, 0.85); border: 2px solid #94a3b8;
+      color: #e2e8f0; font-size: 11px; font-weight: 900; cursor: pointer;
+    }
+    .auto-pill.on {
+      border-color: #22c55e; color: #4ade80; box-shadow: 0 0 12px rgba(34,197,94,0.4);
+    }
+
+    /* LIVE GLOBAL / LEAGUE CHAT BAR AT BOTTOM (LIKE VIDEO) */
+    .chat-dock {
+      position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 22;
+      background: rgba(10, 12, 20, 0.82);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      border-radius: 12px; padding: 6px 8px;
+      backdrop-filter: blur(5px);
+    }
+    .chat-feed {
+      max-height: 44px; overflow-y: auto; font-size: 11px; line-height: 1.38;
+      margin-bottom: 4px; transition: max-height 0.2s;
+    }
+    .chat-dock.expanded .chat-feed { max-height: 155px; }
+    .chat-input-row {
+      display: flex; gap: 5px; align-items: center;
+    }
+    .chat-inp {
+      flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px; padding: 5px 9px; color: #fff; font-size: 12px; outline: none;
+    }
+    .chat-btn {
+      background: #f77f00; color: #fff; border: none; border-radius: 8px;
+      padding: 5px 10px; font-weight: 900; font-size: 11px; cursor: pointer;
+    }
+
+    /* 10-SECOND HEART REVIVE OVERLAY (EXACT VIDEO MECHANIC) */
+    .revive-modal {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(8, 10, 18, 0.78);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px;
+    }
+    .heart-badge {
+      width: 108px; height: 108px; border-radius: 50%;
+      background: radial-gradient(circle, #334155, #0f172a);
+      border: 4px solid #94a3b8; display: flex; align-items: center; justify-content: center;
+      font-size: 44px; font-weight: 900; color: #fff; margin: 16px 0;
+      box-shadow: 0 0 30px rgba(0,0,0,0.85);
+    }
+
+    /* SLIDE-UP RPG DRAWER (GEAR REROLL, DUNGEONS, ARENAS, LEAGUES) */
+    .rpg-drawer {
+      position: fixed; inset: 10% 0 0 0; z-index: 70;
+      background: var(--cream); color: var(--ink);
+      border-top: 4px solid var(--cream-border);
+      border-radius: 22px 22px 0 0; display: none; flex-direction: column;
+      box-shadow: 0 -12px 40px rgba(0,0,0,0.85);
+    }
+    .drawer-tabs {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      background: #1a1f36; padding: 6px; gap: 4px;
+    }
+    .d-tab {
+      background: none; border: none; color: #94a3b8;
+      font-weight: 900; font-size: 11px; padding: 8px 4px; border-radius: 8px; cursor: pointer;
+    }
+    .d-tab.active { background: #f77f00; color: #fff; }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 12px; }
+    .p-card {
+      background: #efe0c6; border: 2px solid var(--cream-border);
+      border-radius: 12px; padding: 10px; margin-bottom: 8px; font-size: 12px;
+    }
+    .toast-loot {
+      position: fixed; top: 108px; left: 50%; transform: translateX(-50%);
+      background: #fff9ee; color: var(--ink); border: 3px solid #f77f00;
+      border-radius: 14px; padding: 8px 16px; font-weight: 900; font-size: 12px;
+      z-index: 90; display: none; box-shadow: 0 8px 25px rgba(0,0,0,0.7);
     }
   </style>
 </head>
 <body>
-  <div class="phone-shell">
-    <!-- LOOT DROP POPUP -->
-    <div id="lootToast" class="loot-toast"></div>
+  <canvas id="canvas3d"></canvas>
+  <div id="fxLayer"></div>
+  <div id="toastLoot" class="toast-loot"></div>
 
-    <!-- LOGIN OVERLAY -->
-    <div id="loginScreen" class="login-screen">
-      <div class="logo-badge">REALM ADVENTURES</div>
-      <div style="color:#cbd5e1;font-size:12px;margin-bottom:18px;font-weight:700">Multiplayer Chibi Action RPG</div>
+  <!-- LOGIN OVERLAY -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+      <h2 style="margin:0 0 4px;color:#b45309;text-align:center">⚔️ REALM ADVENTURES 3D</h2>
+      <div style="text-align:center;font-size:12px;color:#7a634d;margin-bottom:12px">
+        3D Open World · Boss Hunting · Dungeons · Arenas · Live Chat
+      </div>
+      <div style="font-weight:900;font-size:12px">1. Select Class</div>
+      <div class="cls-row">
+        <div class="cls-pick active" onclick="pickCls('assassin', this)">🗡️<div style="font-size:10px;font-weight:900">Assassin</div></div>
+        <div class="cls-pick" onclick="pickCls('archer', this)">🏹<div style="font-size:10px;font-weight:900">Archer</div></div>
+        <div class="cls-pick" onclick="pickCls('mage', this)">🔮<div style="font-size:10px;font-weight:900">Mage</div></div>
+        <div class="cls-pick" onclick="pickCls('priest', this)">✨<div style="font-size:10px;font-weight:900">Priest</div></div>
+        <div class="cls-pick" onclick="pickCls('tank', this)">🛡️<div style="font-size:10px;font-weight:900">Tank</div></div>
+      </div>
+      <div style="font-weight:900;font-size:12px;margin-bottom:6px">2. Character Nickname</div>
+      <input id="nickInp" class="inp" placeholder="e.g. NS EVRY" maxlength="16" style="margin-bottom:14px" />
+      <button class="btn-main" onclick="enterWorld()">ENTER 3D WORLD</button>
+    </div>
+  </div>
 
-      <div class="cream-modal">
-        <div style="font-weight:900;font-size:14px;margin-bottom:6px">1. Choose Hero Class</div>
-        <div class="class-picker" id="classPicker">
-          <div class="cls-card active" data-cls="assassin" onclick="pickLoginClass('assassin', this)">
-            <span class="emo">🗡️</span><span class="lbl">Assassin</span>
-          </div>
-          <div class="cls-card" data-cls="archer" onclick="pickLoginClass('archer', this)">
-            <span class="emo">🏹</span><span class="lbl">Archer</span>
-          </div>
-          <div class="cls-card" data-cls="mage" onclick="pickLoginClass('mage', this)">
-            <span class="emo">🔮</span><span class="lbl">Mage</span>
-          </div>
-          <div class="cls-card" data-cls="priest" onclick="pickLoginClass('priest', this)">
-            <span class="emo">✨</span><span class="lbl">Priest</span>
-          </div>
-          <div class="cls-card" data-cls="tank" onclick="pickLoginClass('tank', this)">
-            <span class="emo">🛡️</span><span class="lbl">Tank</span>
-          </div>
+  <!-- TOP LEFT HERO PILL & RPG MENU TRIGGER -->
+  <div class="top-left-hud">
+    <div class="hero-pill">
+      <div id="hudAvatar" class="hero-avatar">🗡️</div>
+      <div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span id="hudNick" style="font-weight:900;font-size:12px">Hero</span>
+          <span id="hudCp" style="color:#ffd166;font-weight:900;font-size:11px">4.04M</span>
         </div>
-
-        <div style="font-weight:900;font-size:14px;margin-bottom:6px">2. Hero Nickname</div>
-        <input id="nickInput" class="whoa-input" placeholder="e.g. NS EVRY" maxlength="16" style="margin-bottom:14px" />
-
-        <button class="whoa-btn" onclick="enterGame()">START ADVENTURE</button>
+        <div class="hp-mini-track"><div id="hudHpFill" class="hp-mini-fill"></div></div>
       </div>
     </div>
-
-    <!-- TOP BAR -->
-    <div class="top-hud">
-      <div class="avatar-pill">
-        <div id="hudIcon" class="avatar-circle">🗡️</div>
-        <div>
-          <div id="hudName" style="color:#fff;font-weight:900;font-size:13px">Hero</div>
-          <div id="hudPower" class="power-badge">⚡ CP 0</div>
-        </div>
-      </div>
-      <div class="res-pills">
-        <div id="hudGold" class="res-pill">🪙 0</div>
-        <div id="hudStones" class="res-pill">🎲 0</div>
-      </div>
+    <div style="display:flex;gap:6px">
+      <button class="menu-btn" onclick="toggleDrawer(true)">☰ HERO / DUNGEONS / PVP</button>
+      <button class="menu-btn" style="background:#1e293b;color:#ffd166;border-color:#ffd166" onclick="teleportToBoss()">🧭 HUNT BOSS</button>
     </div>
+  </div>
 
-    <!-- LIVE 2D ANIMATED GRAPHICAL BATTLEFIELD -->
-    <div class="stage-wrap">
-      <canvas id="gameCanvas"></canvas>
-      <div id="stageBanner" class="stage-banner">🌲 Wilds Patrol (Idle Farming)</div>
-      <div id="bossHud" class="boss-hud" style="display:none">
-        <div style="display:flex;justify-content:space-between;color:#fff;font-size:11px;font-weight:900;text-shadow:0 1px 3px #000;margin-bottom:2px">
-          <span id="bossHudName">Boss</span>
-          <span id="bossHudHp">100%</span>
-        </div>
-        <div class="boss-hp-track">
-          <div id="bossHpFill" class="boss-hp-fill"></div>
-        </div>
-      </div>
+  <!-- TOP RIGHT MINIMAP RADAR -->
+  <div class="minimap-box">
+    <canvas id="minimapCanvas" width="96" height="76"></canvas>
+    <div id="zoneCoords" class="zone-label">Deathshade II (0, 0)</div>
+  </div>
 
-      <div id="skillBar" class="skill-bar"></div>
+  <!-- TOP CENTER MULTI-BAR BOSS HUD (x35) -->
+  <div id="bossTopBar" class="boss-top-bar">
+    <div class="boss-title-row">
+      <span id="bossTopName">Wrath Tyrannosaur Chief</span>
+      <span id="bossTopBars" style="color:#ffd166;font-size:14px">x35</span>
     </div>
+    <div class="boss-bar-outer">
+      <div id="bossTopFill" class="boss-bar-inner"></div>
+    </div>
+  </div>
 
-    <!-- PARCHMENT RPG TABS -->
-    <div class="drawer">
-      <!-- TAB 1: HERO & ARTIFACT NODES -->
-      <div id="tab-hero" class="tab-pane active">
-        <div class="section-title">
-          <span>Hero Mastery & Stats</span>
-          <select id="switchCls" onchange="switchClass(this.value)" style="padding:4px 8px;border-radius:8px;border:1.5px solid var(--card-border);background:#fff9ee;font-weight:800;font-size:11px">
-            <option value="">Switch Class...</option>
+  <!-- LEFT LIVE DPS RANKING -->
+  <div id="dpsMeter" class="dps-meter">
+    <div id="dpsDuration" style="color:#ffd166;font-weight:900;margin-bottom:4px">Duration: 00:00</div>
+    <div id="dpsRows"></div>
+  </div>
+
+  <!-- TOUCH JOYSTICK (BOTTOM LEFT) -->
+  <div id="joyZone" class="joystick-zone">
+    <div id="joyKnob" class="joystick-knob"></div>
+  </div>
+
+  <!-- SKILL COOLDOWN BUTTONS + AUTO TOGGLE (BOTTOM RIGHT) -->
+  <div class="skills-cluster">
+    <button id="autoBtn" class="auto-pill on" onclick="toggleAuto()">AUTO: ON</button>
+    <div id="skillButtons" style="display:flex;gap:7px"></div>
+  </div>
+
+  <!-- LIVE MULTIPLAYER CHAT DOCK -->
+  <div id="chatDock" class="chat-dock">
+    <div id="chatFeed" class="chat-feed" onclick="document.getElementById('chatDock').classList.toggle('expanded')"></div>
+    <div class="chat-input-row">
+      <select id="chatChan" style="background:#1e293b;color:#ffd166;border:1px solid #475569;border-radius:6px;padding:4px;font-size:11px;font-weight:800">
+        <option value="WORLD">[World]</option>
+        <option value="LEAGUE">[League]</option>
+      </select>
+      <input id="chatInp" class="chat-inp" placeholder="Tap to chat with everyone..." maxlength="140" onkeydown="if(event.key==='Enter')sendChat()" />
+      <button class="chat-btn" onclick="sendChat()">SEND</button>
+    </div>
+  </div>
+
+  <!-- 10s DEATH / HEART REVIVE SCREEN -->
+  <div id="reviveModal" class="revive-modal">
+    <div id="reviveTitle" style="font-weight:900;font-size:16px;color:#f87171">You were defeated by Wrath Tyrannosaur Chief!</div>
+    <div id="reviveCount" class="heart-badge">10</div>
+    <div style="font-size:13px;color:#cbd5e1;margin-bottom:16px">Reviving automatically to continue challenging the boss...</div>
+    <button class="btn-main" style="max-width:240px" onclick="socket.emit('player:instantRevive')">⚡ INSTANT REVIVE AT CAMP</button>
+  </div>
+
+  <!-- RPG DRAWER (GEAR REROLL, SOLO/3/5 DUNGEONS, 1v1/3v3/5v5 ARENAS, LEAGUES) -->
+  <div id="rpgDrawer" class="rpg-drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#111629;color:#ffd166">
+      <strong id="drawerResources">🪙 0 Gold · 🎲 0 Stones</strong>
+      <button onclick="toggleDrawer(false)" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:5px 12px;font-weight:900;cursor:pointer">✕ BACK TO 3D WORLD</button>
+    </div>
+    <div class="drawer-tabs">
+      <button class="d-tab active" onclick="switchDrawerTab('hero', this)">🧙‍♂️ Gear/Buckets</button>
+      <button class="d-tab" onclick="switchDrawerTab('dungeons', this)">🏰 Dungeons</button>
+      <button class="d-tab" onclick="switchDrawerTab('arena', this)">⚔️ PvP Arena</button>
+      <button class="d-tab" onclick="switchDrawerTab('league', this)">🏛️ League</button>
+      <button class="d-tab" onclick="switchDrawerTab('instance', this)">📜 Instance Log</button>
+    </div>
+    <div class="drawer-body">
+      <div id="dtab-hero">
+        <div class="p-card" style="display:flex;justify-content:space-between;align-items:center">
+          <b>Switch Hero Class:</b>
+          <select onchange="if(this.value){socket.emit('player:switchClass',this.value);this.value='';}" style="padding:5px;border-radius:8px">
+            <option value="">Select Class...</option>
             <option value="assassin">🗡️ Assassin</option>
             <option value="archer">🏹 Archer</option>
             <option value="mage">🔮 Mage</option>
@@ -536,648 +402,850 @@
             <option value="tank">🛡️ Tank</option>
           </select>
         </div>
-
-        <div id="bucketPanel"></div>
-        <div id="statsGrid" class="stat-pills"></div>
-
-        <div class="section-title" style="margin-top:10px">
-          <span>Equipped Gear & Artifact Reroll</span>
-          <span style="font-size:10px;color:#b45309">Tap 🎲 Reroll (1 Stone)</span>
-        </div>
-        <div id="equippedGrid" class="gear-grid"></div>
-
-        <div class="section-title" style="margin-top:12px">
-          <span>Loot Bag (Tap Item to Equip)</span>
-        </div>
-        <div id="bagGrid" class="gear-grid"></div>
+        <div id="heroStatsBox" class="p-card"></div>
+        <h4 style="margin:8px 0 4px">Equipped Gear & Artifact Node Reroll (1 Stone)</h4>
+        <div id="equippedBox"></div>
+        <h4 style="margin:10px 0 4px">Loot Bag (Tap to Equip Boss Drops)</h4>
+        <div id="bagBox"></div>
       </div>
 
-      <!-- TAB 2: DUNGEONS (SOLO, 3-MAN, 5-MAN) -->
-      <div id="tab-dungeons" class="tab-pane">
-        <div class="section-title">PvE Co-op & Solo Dungeons</div>
-        <div class="mode-card">
-          <div>
-            <div class="m-title">💀 Crypt Sentinel (Solo)</div>
-            <div class="m-sub">1 Player · Drops Rare–Mythic Gear & +2 Stones</div>
-          </div>
-          <button class="mini-btn" onclick="launchBattle('SOLO_DUNGEON')">ENTER</button>
-        </div>
-        <div class="mode-card">
-          <div>
-            <div class="m-title">🐍 Serpent Altar (3-Man)</div>
-            <div class="m-sub">Tank + Priest + DPS Party · Boosted Drop Odds</div>
-          </div>
-          <button class="mini-btn" onclick="launchBattle('TRIO_DUNGEON')">QUEUE 3P</button>
-        </div>
-        <div class="mode-card">
-          <div>
-            <div class="m-title">🐉 Dragon Citadel (5-Man Raid)</div>
-            <div class="m-sub">Full 5-Hero Raid Boss · High Mythic Gear Rate!</div>
-          </div>
-          <button class="mini-btn" onclick="launchBattle('GROUP_DUNGEON')">RAID 5P</button>
-        </div>
+      <div id="dtab-dungeons" style="display:none">
+        <div class="p-card"><b>💀 Solo Dungeon — Crypt Sentinel</b><br/>1 Hero · Drops Gear + 2 Stones<br/><button class="chat-btn" style="margin-top:6px" onclick="runInstance('SOLO_DUNGEON')">ENTER SOLO</button></div>
+        <div class="p-card"><b>🐍 3-Man Dungeon — Serpent Altar</b><br/>Tank + Priest + DPS Party<br/><button class="chat-btn" style="margin-top:6px" onclick="runInstance('TRIO_DUNGEON')">ENTER 3-MAN</button></div>
+        <div class="p-card"><b>🐉 5-Man Group Raid — Dragon Citadel</b><br/>Full 5-Hero Raid · High Mythic Odds!<br/><button class="chat-btn" style="margin-top:6px" onclick="runInstance('GROUP_DUNGEON')">ENTER 5-MAN RAID</button></div>
       </div>
 
-      <!-- TAB 3: WORLD BOSS -->
-      <div id="tab-worldboss" class="tab-pane">
-        <div class="section-title">🌍 Live Open World Boss</div>
-        <div class="parchment-card" style="text-align:center">
-          <div id="wbCardName" style="font-weight:900;font-size:15px;color:#9a3412">Abyssal Sovereign</div>
-          <div id="wbCardHp" style="font-size:12px;color:var(--ink-muted);margin:4px 0 10px">Loading HP...</div>
-          <button id="wbToggleBtn" class="whoa-btn green" onclick="toggleWorldBoss()">⚔️ JOIN LIVE WORLD BOSS</button>
-        </div>
-        <div class="section-title">Live Damage Ranking (Drops Gear on Kill)</div>
-        <div id="wbRankList" class="parchment-card" style="font-size:12px">No raiders yet — tap Join above!</div>
+      <div id="dtab-arena" style="display:none">
+        <div id="eloBox" class="p-card"></div>
+        <div class="p-card"><b>🥇 1v1 PvP Arena</b> · +25 ELO <button class="chat-btn" style="float:right" onclick="runInstance('ARENA_1V1')">QUEUE 1v1</button></div>
+        <div class="p-card"><b>⚡ 3v3 PvP Arena</b> · +25 ELO <button class="chat-btn" style="float:right" onclick="runInstance('ARENA_3V3')">QUEUE 3v3</button></div>
+        <div class="p-card"><b>👑 5v5 PvP Arena</b> · +25 ELO <button class="chat-btn" style="float:right" onclick="runInstance('ARENA_5V5')">QUEUE 5v5</button></div>
       </div>
 
-      <!-- TAB 4: PVP ARENA (1v1, 3v3, 5v5) -->
-      <div id="tab-arena" class="tab-pane">
-        <div class="section-title">⚔️ Ranked PvP Arena</div>
-        <div id="eloBanner" class="bucket-strip"></div>
-        <div class="mode-card">
-          <div>
-            <div class="m-title">🥇 1 vs 1 Duel Arena</div>
-            <div class="m-sub">Pure 1v1 Build & Mastery Check · +25 ELO</div>
+      <div id="dtab-league" style="display:none">
+        <div class="p-card"><b>🗿 League Boss (Winged God — Non-Attacking)</b><br/>Pure DPS & Double Wound Control Parse!<br/><button class="chat-btn" style="margin-top:6px;background:#7c3aed" onclick="runInstance('LEAGUE_BOSS')">START BOSS PARSE</button></div>
+        <div class="p-card"><b>🚩 League War (5v5 Clan Conquest)</b><br/>+100 War Score & Guaranteed Artifact Node!<br/><button class="chat-btn" style="margin-top:6px;background:#dc2626" onclick="runInstance('LEAGUE_WAR')">JOIN LEAGUE WAR</button></div>
+        <div class="p-card">
+          <b>Create Clan / League</b>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <input id="lgNameInp" class="inp" placeholder="League Name" style="padding:6px" />
+            <input id="lgTagInp" class="inp" placeholder="TAG" maxlength="4" style="width:70px;padding:6px" />
+            <button class="chat-btn" onclick="createLg()">CREATE</button>
           </div>
-          <button class="mini-btn" onclick="launchBattle('ARENA_1V1')">DUEL 1v1</button>
         </div>
-        <div class="mode-card">
-          <div>
-            <div class="m-title">⚡ 3 vs 3 Team Arena</div>
-            <div class="m-sub">3-Hero Tactical Skirmish · +25 ELO</div>
-          </div>
-          <button class="mini-btn" onclick="launchBattle('ARENA_3V3')">FIGHT 3v3</button>
-        </div>
-        <div class="mode-card">
-          <div>
-            <div class="m-title">👑 5 vs 5 Grand Arena</div>
-            <div class="m-sub">Full 5v5 Teamfight · Tank, Priest & 3 DPS</div>
-          </div>
-          <button class="mini-btn" onclick="launchBattle('ARENA_5V5')">WAR 5v5</button>
-        </div>
-        <div class="section-title" style="margin-top:10px">🟢 Online Heroes</div>
-        <div id="onlineHeroesList" class="parchment-card" style="font-size:12px"></div>
+        <div id="leaguesListBox"></div>
       </div>
 
-      <!-- TAB 5: LEAGUES, LEAGUE BOSS & LEAGUE WARS -->
-      <div id="tab-league" class="tab-pane">
-        <div class="section-title">🏛️ League Boss & League Wars</div>
-        <div class="mode-card" style="border-color:#a855f7">
-          <div>
-            <div class="m-title">🗿 Winged God Altar (League Boss)</div>
-            <div class="m-sub">Non-Attacking DPS Parse! Double Wound Control shines</div>
-          </div>
-          <button class="mini-btn" onclick="launchBattle('LEAGUE_BOSS')">PARSE</button>
-        </div>
-        <div class="mode-card" style="border-color:#ef4444">
-          <div>
-            <div class="m-title">🚩 League War (5v5 Conquest)</div>
-            <div class="m-sub">+100 Clan War Score + Guaranteed Artifact Node Drop!</div>
-          </div>
-          <button class="mini-btn" onclick="launchBattle('LEAGUE_WAR')">FIGHT WAR</button>
-        </div>
-
-        <div class="parchment-card">
-          <div style="font-weight:900;font-size:12px;margin-bottom:6px">Create New Clan / League</div>
-          <div style="display:flex;gap:6px">
-            <input id="newLgName" class="whoa-input" placeholder="League Name" style="padding:7px 10px;font-size:12px" />
-            <input id="newLgTag" class="whoa-input" placeholder="TAG" maxlength="4" style="width:68px;padding:7px;font-size:12px" />
-            <button class="mini-btn green" onclick="createLeague()">CREATE</button>
-          </div>
-        </div>
-
-        <div id="leagueDirectory"></div>
+      <div id="dtab-instance" style="display:none">
+        <div id="instanceLiveBox" class="p-card">No active instanced Dungeon/Arena running. Choose one from Dungeons, Arena, or League tabs!</div>
       </div>
     </div>
-
-    <!-- BOTTOM MOBILE NAVIGATION -->
-    <nav class="bottom-nav">
-      <button class="nav-btn active" onclick="openTab('hero', this)">
-        <span class="ico">🧙‍♂️</span><span>Hero</span>
-      </button>
-      <button class="nav-btn" onclick="openTab('dungeons', this)">
-        <span class="ico">🏰</span><span>Dungeon</span>
-      </button>
-      <button class="nav-btn" onclick="openTab('worldboss', this)">
-        <span class="ico">🌍</span><span>World Boss</span>
-      </button>
-      <button class="nav-btn" onclick="openTab('arena', this)">
-        <span class="ico">⚔️</span><span>Arena</span>
-      </button>
-      <button class="nav-btn" onclick="openTab('league', this)">
-        <span class="ico">🏛️</span><span>League</span>
-      </button>
-    </nav>
   </div>
 
   <script>
     const socket = io();
-    let selectedLoginClass = 'assassin';
+    let loginCls = 'assassin';
     let me = null;
-    let inWorldBoss = false;
-    let activeBattleState = null;
-    let worldBossState = null;
+    let autoCombat = true;
+    let localPos = { x: 0, z: 10, rotY: Math.PI };
+    let joyVec = { x: 0, y: 0 };
+    let keys = {};
+    let latestSnapshot = { players: [], bosses: [] };
+    let skillCooldowns = {};
 
-    // CLASS VISUAL PALETTES & SKILL BAR ICONS
-    const CLASS_VISUALS = {
-      assassin: { color: '#ef4444', cape: '#7f1d1d', weapon: 'daggers', skills: [['🩸','Blood'],['☠️','Mist'],['🌌','Collapse']] },
-      archer:   { color: '#22c55e', cape: '#14532d', weapon: 'bow',     skills: [['🏹','Pierce'],['🌠','Volley'],['🎯','Deadeye']] },
-      mage:     { color: '#a855f7', cape: '#4c1d95', weapon: 'staff',   skills: [['🔮','Lance'],['🪐','Gravity'],['☄️','Meteor']] },
-      priest:   { color: '#facc15', cape: '#854d0e', weapon: 'wand',    skills: [['☀️','Smite'],['💚','Mend'],['✨','Sanctuary']] },
-      tank:     { color: '#38bdf8', cape: '#0c4a6e', weapon: 'shield',  skills: [['🛡️','Slam'],['🧱','Bastion'],['🌋','Shatter']] }
-    };
-
-    function pickLoginClass(cls, el) {
-      selectedLoginClass = cls;
-      document.querySelectorAll('.cls-card').forEach(c => c.classList.remove('active'));
+    function pickCls(c, el) {
+      loginCls = c;
+      document.querySelectorAll('.cls-pick').forEach(x => x.classList.remove('active'));
       el.classList.add('active');
     }
 
-    function enterGame() {
-      const nickname = document.getElementById('nickInput').value.trim() || 'NS EVRY';
-      socket.emit('player:join', { nickname, classId: selectedLoginClass });
+    function enterWorld() {
+      const nickname = document.getElementById('nickInp').value.trim() || 'NS·Style';
+      socket.emit('player:join', { nickname, classId: loginCls });
     }
 
-    function openTab(tabName, btn) {
-      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-      document.getElementById('tab-' + tabName).classList.add('active');
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    function showToast(txt) {
+      const el = document.getElementById('toastLoot');
+      el.textContent = txt;
+      el.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => { el.style.display = 'none'; }, 3800);
+    }
+
+    function toggleAuto() {
+      autoCombat = !autoCombat;
+      const b = document.getElementById('autoBtn');
+      b.textContent = autoCombat ? 'AUTO: ON' : 'AUTO: OFF';
+      b.className = autoCombat ? 'auto-pill on' : 'auto-pill';
+    }
+
+    function toggleDrawer(open) {
+      document.getElementById('rpgDrawer').style.display = open ? 'flex' : 'none';
+    }
+
+    function switchDrawerTab(name, btn) {
+      ['hero','dungeons','arena','league','instance'].forEach(t => {
+        document.getElementById('dtab-' + t).style.display = t === name ? 'block' : 'none';
+      });
+      document.querySelectorAll('.d-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
     }
 
-    function switchClass(cls) {
-      if (!cls) return;
-      socket.emit('player:switchClass', cls);
-      document.getElementById('switchCls').value = '';
+    function runInstance(mode) {
+      socket.emit('instance:start', mode);
+      switchDrawerTab('instance', document.querySelectorAll('.d-tab')[4]);
     }
 
-    function launchBattle(mode) {
-      socket.emit('battle:start', mode);
-    }
-
-    function equipItem(id) {
-      socket.emit('gear:equip', id);
-    }
-
-    function rerollSlot(slot) {
-      socket.emit('gear:reroll', slot);
-    }
-
-    function toggleWorldBoss() {
-      inWorldBoss = !inWorldBoss;
-      socket.emit('worldboss:toggle', inWorldBoss);
-      const btn = document.getElementById('wbToggleBtn');
-      btn.textContent = inWorldBoss ? '🏃 LEAVE WORLD BOSS' : '⚔️ JOIN LIVE WORLD BOSS';
-      btn.className = inWorldBoss ? 'whoa-btn blue' : 'whoa-btn green';
-    }
-
-    function createLeague() {
-      const name = document.getElementById('newLgName').value.trim();
-      const tag = document.getElementById('newLgTag').value.trim();
+    function createLg() {
+      const name = document.getElementById('lgNameInp').value.trim();
+      const tag = document.getElementById('lgTagInp').value.trim();
       if (!name || !tag) return;
       socket.emit('league:createOrJoin', { name, tag });
-      document.getElementById('newLgName').value = '';
-      document.getElementById('newLgTag').value = '';
     }
 
-    function joinLeague(leagueId) {
-      socket.emit('league:createOrJoin', { leagueId });
+    function teleportToBoss() {
+      const aliveBoss = latestSnapshot.bosses.find(b => b.alive) || latestSnapshot.bosses[0];
+      if (!aliveBoss) return;
+      localPos.x = aliveBoss.x;
+      localPos.z = aliveBoss.z + 11;
+      socket.emit('world:move', localPos);
+      showToast(`🧭 Jumped near ${aliveBoss.name}!`);
     }
 
-    function showToast(msg) {
-      const t = document.getElementById('lootToast');
-      t.textContent = msg;
-      t.style.display = 'block';
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3600);
+    // ================= THREE.JS 3D TOP-DOWN ENGINE =================
+    const canvas = document.getElementById('canvas3d');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x2a1c15);
+    scene.fog = new THREE.Fog(0x2a1c15, 45, 115);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 220);
+
+    const hemiLight = new THREE.HemisphereLight(0xffe6c7, 0x3b2618, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffd6a5, 0.95);
+    dirLight.position.set(30, 55, 25);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // Canyon Sand Terrain (Deathshade II Aesthetic from Video)
+    const groundGeo = new THREE.PlaneGeometry(200, 200, 24, 24);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x8d5b3e, roughness: 0.92 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Subtle Arena Grid Rings & Canyon Rocks / Pillars
+    const gridHelper = new THREE.GridHelper(180, 36, 0x5c3a26, 0x6b442e);
+    gridHelper.position.y = 0.03;
+    scene.add(gridHelper);
+
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x5a3927, roughness: 0.95 });
+    const crystalMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.4 });
+    for (let i = 0; i < 36; i++) {
+      const ang = (i / 36) * Math.PI * 2;
+      const rad = 22 + (i % 4) * 18;
+      const rx = Math.cos(ang) * rad;
+      const rz = Math.sin(ang) * rad;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + (i % 3)), rockMat);
+      rock.position.set(rx, 1.1, rz);
+      rock.castShadow = true;
+      scene.add(rock);
+
+      if (i % 6 === 0) {
+        const cry = new THREE.Mesh(new THREE.OctahedronGeometry(1.1), crystalMat);
+        cry.position.set(rx + 2, 1.8, rz - 1.5);
+        scene.add(cry);
+      }
     }
 
-    // ================= 2D CHIBI GRAPHICS ENGINE =================
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const floatingTexts = [];
-    const projectiles = [];
-    let frameTick = 0;
+    // Dynamic 3D Meshes Registry
+    const playerMeshes = new Map(); // id -> { group, nameplate }
+    const bossMeshes = new Map();   // id -> { group, nameplate }
+    const aoeMeshes = new Map();    // id -> { ring, fill, born, duration }
+    const fxProjectiles = [];
 
-    function resizeCanvas() {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      canvas.width = rect.width * window.devicePixelRatio;
-      canvas.height = rect.height * window.devicePixelRatio;
-      ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+    const CLASS_COLORS = {
+      assassin: 0xef4444, archer: 0x22c55e, mage: 0xa855f7, priest: 0xfacc15, tank: 0x38bdf8
+    };
+
+    function buildChibiHeroMesh(classId) {
+      const group = new THREE.Group();
+      const col = CLASS_COLORS[classId] || 0xef4444;
+
+      // Body
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.72, 1.35, 12),
+        new THREE.MeshStandardMaterial({ color: col })
+      );
+      body.position.y = 0.85;
+      body.castShadow = true;
+      group.add(body);
+
+      // Chibi Head
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.68, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xfde2c4 })
+      );
+      head.position.y = 1.95;
+      head.castShadow = true;
+      group.add(head);
+
+      // Hood / Crown
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(0.75, 0.65, 12),
+        new THREE.MeshStandardMaterial({ color: col })
+      );
+      crown.position.y = 2.48;
+      group.add(crown);
+
+      // Glowing Weapon Prop
+      const wep = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.22, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xf59e0b, emissiveIntensity: 0.35 })
+      );
+      wep.position.set(0.75, 1.1, 0.45);
+      group.add(wep);
+
+      // Selection Foot Ring
+      const foot = new THREE.Mesh(
+        new THREE.RingGeometry(0.85, 1.02, 24),
+        new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })
+      );
+      foot.rotation.x = -Math.PI / 2;
+      foot.position.y = 0.06;
+      group.add(foot);
+
+      return group;
     }
-    window.addEventListener('resize', resizeCanvas);
-    setTimeout(resizeCanvas, 50);
 
-    function spawnCombatFX(fromX, fromY, toX, toY, color, dmgText, isCrit) {
-      projectiles.push({ x: fromX, y: fromY, tx: toX, ty: toY, p: 0, color });
-      floatingTexts.push({
-        x: toX + (Math.random() * 34 - 17),
-        y: toY - 22,
-        text: dmgText,
-        color: isCrit ? '#ffd166' : '#ffffff',
-        scale: isCrit ? 1.35 : 1.0,
-        alpha: 1.0
+    function build3DBossMesh(kind) {
+      const group = new THREE.Group();
+      const mainColor = kind === 'trex' ? 0x4d7c0f : kind === 'hydra' ? 0x7e22ce : 0xb45309;
+
+      // Giant Torso
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 3.2, 4.8),
+        new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.7 })
+      );
+      torso.position.y = 2.6;
+      torso.castShadow = true;
+      group.add(torso);
+
+      // Fierce Jaw / Head
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 2.2, 2.8),
+        new THREE.MeshStandardMaterial({ color: mainColor })
+      );
+      head.position.set(0, 4.1, 2.2);
+      head.castShadow = true;
+      group.add(head);
+
+      // Glowing Boss Eyes
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+      const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), eyeMat);
+      const e2 = e1.clone();
+      e1.position.set(0.8, 4.4, 3.55);
+      e2.position.set(-0.8, 4.4, 3.55);
+      group.add(e1, e2);
+
+      // Tail
+      const tail = new THREE.Mesh(
+        new THREE.ConeGeometry(1.1, 4.2, 8),
+        new THREE.MeshStandardMaterial({ color: mainColor })
+      );
+      tail.rotation.x = -Math.PI / 2.3;
+      tail.position.set(0, 2.2, -3.6);
+      group.add(tail);
+
+      // Boss Menacing Ground Ring
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(3.3, 3.7, 32),
+        new THREE.MeshBasicMaterial({ color: 0xff4d6d, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.08;
+      group.add(ring);
+
+      return group;
+    }
+
+    function createNameplateDom(html) {
+      const div = document.createElement('div');
+      div.className = 'nameplate-3d';
+      div.innerHTML = html;
+      document.getElementById('fxLayer').appendChild(div);
+      return div;
+    }
+
+    function projectToScreen(pos3D) {
+      const v = pos3D.clone().project(camera);
+      if (v.z > 1) return null;
+      return {
+        x: (v.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-v.y * 0.5 + 0.5) * window.innerHeight
+      };
+    }
+
+    function spawnFloatingText3D(x, y, z, text, color = '#ffd166', sizePx = 22) {
+      const scr = projectToScreen(new THREE.Vector3(x, y, z));
+      if (!scr) return;
+      const el = document.createElement('div');
+      el.className = 'dmg-popup';
+      el.style.left = (scr.x + (Math.random() * 44 - 22)) + 'px';
+      el.style.top = scr.y + 'px';
+      el.style.color = color;
+      el.style.fontSize = sizePx + 'px';
+      el.textContent = text;
+      document.getElementById('fxLayer').appendChild(el);
+      setTimeout(() => el.remove(), 860);
+    }
+
+    // ================= TOUCH VIRTUAL JOYSTICK + WASD =================
+    const joyZone = document.getElementById('joyZone');
+    const joyKnob = document.getElementById('joyKnob');
+    let joyTouchId = null;
+
+    joyZone.addEventListener('pointerdown', (e) => {
+      joyTouchId = e.pointerId;
+      joyZone.setPointerCapture(e.pointerId);
+      updateJoystick(e);
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId === joyTouchId) updateJoystick(e);
+    });
+    joyZone.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joyTouchId) {
+        joyTouchId = null;
+        joyVec = { x: 0, y: 0 };
+        joyKnob.style.transform = `translate(0px, 0px)`;
+      }
+    });
+
+    function updateJoystick(e) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const maxR = 36;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec = { x: dx / maxR, y: dy / maxR };
+    }
+
+    window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ================= MINIMAP RADAR =================
+    const mmCanvas = document.getElementById('minimapCanvas');
+    const mmCtx = mmCanvas.getContext('2d');
+
+    function drawMinimap() {
+      mmCtx.fillStyle = '#241913';
+      mmCtx.fillRect(0, 0, 96, 76);
+
+      const mapScale = 0.42;
+      const toMM = (wx, wz) => ({
+        x: 48 + (wx - localPos.x) * mapScale,
+        y: 38 + (wz - localPos.z) * mapScale
+      });
+
+      // Other online players (green dots)
+      for (const p of latestSnapshot.players) {
+        if (me && p.id === me.id) continue;
+        const pt = toMM(p.x, p.z);
+        mmCtx.fillStyle = '#38bdf8';
+        mmCtx.beginPath();
+        mmCtx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
+        mmCtx.fill();
+      }
+
+      // 3D World Boss locations (pulsing red/gold markers)
+      for (const b of latestSnapshot.bosses) {
+        const pt = toMM(b.x, b.z);
+        const cx = Math.max(5, Math.min(91, pt.x));
+        const cy = Math.max(5, Math.min(71, pt.y));
+        mmCtx.fillStyle = b.alive ? '#ef4444' : '#64748b';
+        mmCtx.beginPath();
+        mmCtx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+        mmCtx.fill();
+      }
+
+      // Self arrow at center
+      mmCtx.fillStyle = '#ffd166';
+      mmCtx.beginPath();
+      mmCtx.arc(48, 38, 3.2, 0, Math.PI * 2);
+      mmCtx.fill();
+    }
+
+    // ================= MAIN 60FPS 3D RENDER & MOVEMENT LOOP =================
+    let lastTime = performance.now();
+    let moveSyncAccum = 0;
+    let autoCastAccum = 0;
+
+    function animate(nowPerf) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.08, (nowPerf - lastTime) / 1000);
+      lastTime = nowPerf;
+
+      // 1. Apply Local Joystick / WASD Movement
+      let mx = joyVec.x;
+      let mz = joyVec.y;
+      if (keys['w'] || keys['arrowup']) mz -= 1;
+      if (keys['s'] || keys['arrowdown']) mz += 1;
+      if (keys['a'] || keys['arrowleft']) mx -= 1;
+      if (keys['d'] || keys['arrowright']) mx += 1;
+
+      const isDead = me && me.deadUntil && Date.now() < me.deadUntil;
+
+      if (!isDead && (Math.abs(mx) > 0.04 || Math.abs(mz) > 0.04)) {
+        const len = Math.hypot(mx, mz) || 1;
+        const speed = 16.5;
+        localPos.x = Math.max(-85, Math.min(85, localPos.x + (mx / len) * speed * dt));
+        localPos.z = Math.max(-85, Math.min(85, localPos.z + (mz / len) * speed * dt));
+        localPos.rotY = Math.atan2(mx, mz);
+      } else if (!isDead && autoCombat && me) {
+        // Auto-combat gently walks within weapon range if a boss is nearby (< 32m)
+        const targetBoss = getNearestAliveBoss();
+        if (targetBoss && targetBoss.dist < 34) {
+          const desiredRange = (me.classId === 'archer' || me.classId === 'mage' || me.classId === 'priest') ? 12.5 : 5.2;
+          if (targetBoss.dist > desiredRange) {
+            const dx = targetBoss.boss.x - localPos.x;
+            const dz = targetBoss.boss.z - localPos.z;
+            localPos.x += (dx / targetBoss.dist) * 13 * dt;
+            localPos.z += (dz / targetBoss.dist) * 13 * dt;
+            localPos.rotY = Math.atan2(dx, dz);
+          }
+        }
+      }
+
+      moveSyncAccum += dt;
+      if (me && moveSyncAccum >= 0.08) {
+        moveSyncAccum = 0;
+        socket.emit('world:move', localPos);
+        document.getElementById('zoneCoords').textContent = `Deathshade II (${Math.round(localPos.x)}, ${Math.round(localPos.z)})`;
+      }
+
+      // 2. Auto-Cast Skills when near a 3D World Boss
+      autoCastAccum += dt;
+      if (me && !isDead && autoCombat && autoCastAccum >= 0.35) {
+        autoCastAccum = 0;
+        const nearest = getNearestAliveBoss();
+        if (nearest && nearest.dist <= 19) {
+          const nowMs = Date.now();
+          for (const sk of (me.skills || [])) {
+            if (!skillCooldowns[sk.id] || nowMs >= skillCooldowns[sk.id]) {
+              castSkill(sk.id);
+              break;
+            }
+          }
+        }
+      }
+
+      // 3. Smooth Top-Down Isometric Camera Follow (Exact Dragon Nest Angle)
+      camera.position.x += (localPos.x - camera.position.x) * 0.14;
+      camera.position.y += (27 - camera.position.y) * 0.14;
+      camera.position.z += ((localPos.z + 23) - camera.position.z) * 0.14;
+      camera.lookAt(localPos.x, 1.2, localPos.z - 2);
+
+      // 4. Interpolate All 3D Hero Meshes & Project Overhead Nameplates
+      for (const p of latestSnapshot.players) {
+        let entry = playerMeshes.get(p.id);
+        if (!entry || entry.classId !== p.classId) {
+          if (entry) { scene.remove(entry.group); entry.nameplate.remove(); }
+          const group = buildChibiHeroMesh(p.classId);
+          scene.add(group);
+          const nameplate = createNameplateDom('');
+          entry = { group, nameplate, classId: p.classId };
+          playerMeshes.set(p.id, entry);
+        }
+
+        const tx = (me && p.id === me.id) ? localPos.x : p.x;
+        const tz = (me && p.id === me.id) ? localPos.z : p.z;
+        const tr = (me && p.id === me.id) ? localPos.rotY : p.rotY;
+
+        entry.group.position.x += (tx - entry.group.position.x) * 0.28;
+        entry.group.position.z += (tz - entry.group.position.z) * 0.28;
+        entry.group.rotation.y = tr;
+        entry.group.visible = !p.dead;
+
+        const scr = projectToScreen(new THREE.Vector3(entry.group.position.x, 3.3, entry.group.position.z));
+        if (scr && !p.dead) {
+          entry.nameplate.style.display = 'block';
+          entry.nameplate.style.left = scr.x + 'px';
+          entry.nameplate.style.top = scr.y + 'px';
+          const hpPct = Math.max(0, Math.min(100, Math.round((p.curHp / p.maxHp) * 100)));
+          entry.nameplate.innerHTML = `
+            ${p.leagueName ? `<div style="color:#c084fc;font-size:9px;font-weight:900">[${p.leagueName}]</div>` : ''}
+            <div style="color:${me && p.id===me.id ? '#ffd166' : '#67e8f9'};font-size:11px;font-weight:900;text-shadow:0 1px 3px #000">${p.tag ? p.tag+'·' : ''}${p.nickname}</div>
+            <div style="width:46px;height:4px;background:#000;border-radius:2px;margin:2px auto 0"><div style="width:${hpPct}%;height:100%;background:#22c55e"></div></div>
+          `;
+        } else {
+          entry.nameplate.style.display = 'none';
+        }
+      }
+
+      // 5. Update 3D World Bosses + Multi-Bar Top HUD + Left DPS Meter
+      const focusBoss = getNearestAliveBoss();
+      for (const b of latestSnapshot.bosses) {
+        let entry = bossMeshes.get(b.id);
+        if (!entry) {
+          const group = build3DBossMesh(b.kind);
+          scene.add(group);
+          const nameplate = createNameplateDom('');
+          entry = { group, nameplate };
+          bossMeshes.set(b.id, entry);
+        }
+        entry.group.visible = b.alive;
+        entry.group.position.x += (b.x - entry.group.position.x) * 0.2;
+        entry.group.position.z += (b.z - entry.group.position.z) * 0.2;
+        entry.group.rotation.y = b.rotY;
+
+        const scr = projectToScreen(new THREE.Vector3(entry.group.position.x, 6.2, entry.group.position.z));
+        if (scr && b.alive) {
+          entry.nameplate.style.display = 'block';
+          entry.nameplate.style.left = scr.x + 'px';
+          entry.nameplate.style.top = scr.y + 'px';
+          entry.nameplate.innerHTML = `<div style="color:#fca5a5;font-weight:900;font-size:12px;text-shadow:0 2px 4px #000">Lv.${b.level} ${b.name}</div>`;
+        } else {
+          entry.nameplate.style.display = 'none';
+        }
+      }
+
+      // Show Multi-Bar Boss HUD (x35, x34...) & DPS Meter when within 30m of a boss!
+      if (focusBoss && focusBoss.dist < 30) {
+        const b = focusBoss.boss;
+        document.getElementById('bossTopBar').style.display = 'block';
+        document.getElementById('bossTopName').textContent = `${b.name} (Lv.${b.level})`;
+        const hpPerBar = b.maxHp / b.bars;
+        const barsLeft = Math.max(1, Math.ceil(b.hp / hpPerBar));
+        const barRemainderPct = ((b.hp % hpPerBar) / hpPerBar) * 100 || (b.hp > 0 ? 100 : 0);
+        document.getElementById('bossTopBars').textContent = `x${barsLeft}`;
+        document.getElementById('bossTopFill').style.width = `${barRemainderPct}%`;
+
+        document.getElementById('dpsMeter').style.display = 'block';
+        const mins = String(Math.floor(b.durationSec / 60)).padStart(2, '0');
+        const secs = String(b.durationSec % 60).padStart(2, '0');
+        document.getElementById('dpsDuration').textContent = `Duration: ${mins}:${secs}`;
+        document.getElementById('dpsRows').innerHTML = b.dpsBoard.map((r, i) => `
+          <div class="dps-row">
+            <span>${i + 1}. ${r.nickname.slice(0, 10)}</span>
+            <span style="color:#ffd166">(${formatCompact(r.dps)}/s)</span>
+          </div>
+        `).join('');
+      } else {
+        document.getElementById('bossTopBar').style.display = 'none';
+        document.getElementById('dpsMeter').style.display = 'none';
+      }
+
+      // 6. Animate Red Ground AoE Warning Circles
+      const nowMs = Date.now();
+      for (const [id, aoe] of aoeMeshes.entries()) {
+        const prog = Math.min(1, (nowMs - aoe.born) / aoe.duration);
+        aoe.fill.scale.set(prog, prog, 1);
+        if (prog >= 1.15) {
+          scene.remove(aoe.group);
+          aoeMeshes.delete(id);
+        }
+      }
+
+      // 7. Animate 3D Skill Projectiles
+      for (let i = fxProjectiles.length - 1; i >= 0; i--) {
+        const pr = fxProjectiles[i];
+        pr.p += dt * 4.2;
+        pr.mesh.position.lerpVectors(pr.from, pr.to, Math.min(1, pr.p));
+        pr.mesh.position.y = 1.6 + Math.sin(Math.min(1, pr.p) * Math.PI) * 2.2;
+        if (pr.p >= 1) {
+          scene.remove(pr.mesh);
+          fxProjectiles.splice(i, 1);
+        }
+      }
+
+      // 8. Refresh Skill Cooldown Overlays
+      if (me && me.skills) {
+        for (const sk of me.skills) {
+          const cdEl = document.getElementById('cd_' + sk.id);
+          if (!cdEl) continue;
+          const rem = (skillCooldowns[sk.id] || 0) - nowMs;
+          if (rem > 0) {
+            cdEl.style.display = 'flex';
+            cdEl.textContent = (rem / 1000).toFixed(1);
+          } else {
+            cdEl.style.display = 'none';
+          }
+        }
+      }
+
+      drawMinimap();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+
+    function formatCompact(n) {
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(n);
+    }
+
+    function getNearestAliveBoss() {
+      let best = null;
+      for (const b of latestSnapshot.bosses) {
+        if (!b.alive) continue;
+        const dist = Math.hypot(b.x - localPos.x, b.z - localPos.z);
+        if (!best || dist < best.dist) best = { boss: b, dist };
+      }
+      return best;
+    }
+
+    function castSkill(skillId) {
+      if (!me) return;
+      const sk = (me.skills || []).find(s => s.id === skillId);
+      if (!sk) return;
+      const nowMs = Date.now();
+      if (skillCooldowns[skillId] && nowMs < skillCooldowns[skillId]) return;
+
+      const nearest = getNearestAliveBoss();
+      if (!nearest && sk.type === 'damage') {
+        showToast('🧭 Run closer to a Boss skull on the minimap (or tap HUNT BOSS)!');
+        return;
+      }
+      skillCooldowns[skillId] = nowMs + sk.cdMs;
+      socket.emit('world:castSkill', {
+        skillId,
+        targetBossId: nearest ? nearest.boss.id : null
       });
     }
 
-    function drawChibiHero(x, y, clsId, label, hpPct, flip = false, isBoss = false, bossEmoji = '🐉') {
-      ctx.save();
-      const bob = Math.sin((frameTick + x) * 0.08) * (isBoss ? 5 : 3);
-      ctx.translate(x, y + bob);
-
-      // Ground shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.38)';
-      ctx.beginPath();
-      ctx.ellipse(0, isBoss ? 34 : 22, isBoss ? 34 : 16, isBoss ? 10 : 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (isBoss) {
-        // Boss Aura Ring
-        ctx.strokeStyle = 'rgba(255, 77, 109, 0.55)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, 0, 36 + Math.sin(frameTick * 0.1) * 3, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.font = '50px serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(bossEmoji, 0, 0);
-      } else {
-        const vis = CLASS_VISUALS[clsId] || CLASS_VISUALS.assassin;
-        ctx.save();
-        if (flip) ctx.scale(-1, 1);
-
-        // Cape
-        ctx.fillStyle = vis.cape;
-        ctx.beginPath();
-        ctx.moveTo(-6, -2);
-        ctx.lineTo(-18, 18);
-        ctx.lineTo(4, 16);
-        ctx.closePath();
-        ctx.fill();
-
-        // Chibi Armor Body
-        ctx.fillStyle = vis.color;
-        ctx.beginPath();
-        ctx.roundRect(-10, -4, 20, 20, 6);
-        ctx.fill();
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Chibi Big Head
-        ctx.fillStyle = '#fde2c4';
-        ctx.beginPath();
-        ctx.arc(0, -14, 13, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Hair / Hood Crown
-        ctx.fillStyle = vis.color;
-        ctx.beginPath();
-        ctx.arc(0, -17, 13, Math.PI, Math.PI * 2);
-        ctx.fill();
-
-        // Determined Anime Eyes
-        ctx.fillStyle = '#1e1b18';
-        ctx.beginPath();
-        ctx.arc(4, -13, 2.1, 0, Math.PI * 2);
-        ctx.arc(10, -13, 2.1, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Class Weapon Graphic
-        ctx.strokeStyle = '#ffd166';
-        ctx.lineWidth = 3;
-        if (vis.weapon === 'bow') {
-          ctx.beginPath();
-          ctx.arc(13, 4, 12, -1.1, 1.1);
-          ctx.stroke();
-        } else if (vis.weapon === 'shield') {
-          ctx.fillStyle = '#38bdf8';
-          ctx.beginPath();
-          ctx.roundRect(10, -4, 10, 18, 4);
-          ctx.fill();
-          ctx.stroke();
-        } else if (vis.weapon === 'staff' || vis.weapon === 'wand') {
-          ctx.beginPath();
-          ctx.moveTo(12, 16);
-          ctx.lineTo(16, -12);
-          ctx.stroke();
-          ctx.fillStyle = '#f472b6';
-          ctx.beginPath();
-          ctx.arc(16, -14, 5, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // Twin Assassin Blades
-          ctx.strokeStyle = '#f8fafc';
-          ctx.beginPath();
-          ctx.moveTo(10, 6);
-          ctx.lineTo(23, -4);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      // Overhead HP Bar & Nameplate
-      const barW = isBoss ? 68 : 42;
-      const barY = isBoss ? -44 : -35;
-      ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(-barW / 2, barY, barW, 5);
-      ctx.fillStyle = flip ? '#ef4444' : '#22c55e';
-      ctx.fillRect(-barW / 2, barY, barW * Math.max(0, Math.min(1, hpPct)), 5);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(label.slice(0, 12), 0, barY - 4);
-
-      ctx.restore();
+    // ================= CHAT & SOCKET HANDLERS =================
+    function appendChatLine(m) {
+      const feed = document.getElementById('chatFeed');
+      const badgeColor = m.channel === 'SYSTEM' ? '#f87171' : m.channel === 'LEAGUE' ? '#c084fc' : '#ffd166';
+      const line = document.createElement('div');
+      line.innerHTML = `<b style="color:${badgeColor}">[${m.channel}]</b> ${m.tag ? `<span style="color:#38bdf8">[${m.tag}]</span> ` : ''}<b>${m.sender}:</b> ${m.text}`;
+      feed.appendChild(line);
+      feed.scrollTop = feed.scrollHeight;
     }
 
-    function renderLoop() {
-      frameTick++;
-      const w = canvas.clientWidth || 380;
-      const h = canvas.clientHeight || 270;
-
-      // Sky & Twilight Mountains Backdrop (Whoa Fantasy Aesthetic)
-      const sky = ctx.createLinearGradient(0, 0, 0, h * 0.58);
-      sky.addColorStop(0, '#1a2342');
-      sky.addColorStop(1, '#2f3e6e');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h * 0.58);
-
-      // Distant Silhouette Peaks
-      ctx.fillStyle = '#202b4d';
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.58);
-      ctx.lineTo(w * 0.22, h * 0.36);
-      ctx.lineTo(w * 0.48, h * 0.52);
-      ctx.lineTo(w * 0.76, h * 0.33);
-      ctx.lineTo(w, h * 0.50);
-      ctx.lineTo(w, h * 0.58);
-      ctx.closePath();
-      ctx.fill();
-
-      // Lush Arena Battleground Floor
-      const ground = ctx.createLinearGradient(0, h * 0.55, 0, h);
-      ground.addColorStop(0, '#2a4736');
-      ground.addColorStop(1, '#162820');
-      ctx.fillStyle = ground;
-      ctx.fillRect(0, h * 0.55, w, h * 0.45);
-
-      // Arena Stone Circle
-      ctx.strokeStyle = 'rgba(255, 209, 102, 0.16)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(w * 0.5, h * 0.74, w * 0.38, h * 0.14, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Draw Active Battle OR World Boss OR Idle Patrol
-      if (activeBattleState) {
-        const allies = activeBattleState.teamA || [];
-        const enemies = activeBattleState.teamB || [];
-
-        allies.forEach((u, idx) => {
-          const ax = w * 0.22 - (idx % 2) * 26;
-          const ay = h * 0.60 + idx * 17;
-          if (u.curHp > 0) {
-            drawChibiHero(ax, ay, inferClassFromIcon(u.icon), u.nickname, u.curHp / u.maxHp, false, false);
-          }
-        });
-
-        enemies.forEach((e, idx) => {
-          const isBigBoss = enemies.length === 1;
-          const ex = isBigBoss ? w * 0.77 : w * 0.76 + (idx % 2) * 24;
-          const ey = isBigBoss ? h * 0.68 : h * 0.60 + idx * 17;
-          if (e.curHp > 0) {
-            drawChibiHero(ex, ey, inferClassFromIcon(e.icon), e.nickname, e.curHp / e.maxHp, true, isBigBoss, e.icon || '🐉');
-          }
-        });
-      } else if (inWorldBoss && worldBossState && me) {
-        drawChibiHero(w * 0.24, h * 0.70, me.classId, me.nickname, 1, false, false);
-        if (worldBossState.alive) {
-          drawChibiHero(w * 0.76, h * 0.68, 'tank', 'World Boss', worldBossState.hp / worldBossState.maxHp, true, true, '👹');
-        }
-        if (frameTick % 28 === 0 && worldBossState.alive) {
-          const vis = CLASS_VISUALS[me.classId] || CLASS_VISUALS.assassin;
-          spawnCombatFX(w * 0.28, h * 0.68, w * 0.74, h * 0.65, vis.color, '⚔️ HIT!', Math.random() < 0.4);
-        }
-      } else if (me) {
-        // Idle Patrol Auto-Slaying Slimes while browsing menus!
-        drawChibiHero(w * 0.27, h * 0.70, me.classId, me.nickname, 1, false, false);
-        const slimeHp = ((100 - (frameTick % 100)) / 100);
-        drawChibiHero(w * 0.74, h * 0.72, 'mage', 'Wild Slime', slimeHp, true, true, '👾');
-        if (frameTick % 35 === 0) {
-          const vis = CLASS_VISUALS[me.classId] || CLASS_VISUALS.assassin;
-          const sampleDmg = Math.round((me.stats?.atk || 4000) * (1.4 + Math.random() * 0.5));
-          spawnCombatFX(w * 0.30, h * 0.68, w * 0.72, h * 0.70, vis.color, sampleDmg.toLocaleString(), Math.random() < 0.35);
-        }
-      }
-
-      // Render Projectiles / Slash Beams
-      for (let i = projectiles.length - 1; i >= 0; i--) {
-        const pr = projectiles[i];
-        pr.p += 0.16;
-        const cx = pr.x + (pr.tx - pr.x) * pr.p;
-        const cy = pr.y + (pr.ty - pr.y) * pr.p - Math.sin(pr.p * Math.PI) * 18;
-
-        ctx.fillStyle = pr.color;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (pr.p >= 1) projectiles.splice(i, 1);
-      }
-
-      // Render Floating Crit & Damage Numbers
-      for (let i = floatingTexts.length - 1; i >= 0; i--) {
-        const ft = floatingTexts[i];
-        ft.y -= 0.9;
-        ft.alpha -= 0.022;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, ft.alpha);
-        ctx.font = `900 ${Math.round(14 * ft.scale)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 3;
-        ctx.strokeText(ft.text, ft.x, ft.y);
-        ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, ft.x, ft.y);
-        ctx.restore();
-        if (ft.alpha <= 0) floatingTexts.splice(i, 1);
-      }
-
-      requestAnimationFrame(renderLoop);
-    }
-    requestAnimationFrame(renderLoop);
-
-    function inferClassFromIcon(ico) {
-      if (ico === '🏹') return 'archer';
-      if (ico === '🔮') return 'mage';
-      if (ico === '✨') return 'priest';
-      if (ico === '🛡️') return 'tank';
-      return 'assassin';
+    function sendChat() {
+      const inp = document.getElementById('chatInp');
+      const channel = document.getElementById('chatChan').value;
+      const text = inp.value.trim();
+      if (!text) return;
+      socket.emit('chat:send', { channel, text });
+      inp.value = '';
     }
 
-    // ================= SOCKET BINDINGS =================
-    function updateHeroUI(p) {
+    function renderMyProfile(p) {
       me = p;
-      document.getElementById('loginScreen').style.display = 'none';
-      document.getElementById('hudIcon').textContent = p.icon;
-      document.getElementById('hudName').textContent = `${p.nickname} · ${p.className}`;
+      document.getElementById('loginOverlay').style.display = 'none';
+      document.getElementById('hudAvatar').textContent = p.icon;
+      document.getElementById('hudNick').textContent = p.leagueTag ? `${p.leagueTag}·${p.nickname}` : p.nickname;
 
       const s = p.stats;
       const b = p.buckets;
-      const combatPower = Math.round(
-        s.atk * 4.5 + s.pen * 3.2 + s.crit * 3.2 + s.hp * 0.45 + s.def * 2.5 +
-        (s.wound_control + s.rapid_strike + s.fierce_assault) * 28
-      );
-      document.getElementById('hudPower').textContent = `⚡ CP ${combatPower.toLocaleString()}`;
-      document.getElementById('hudGold').textContent = `🪙 ${p.gold}`;
-      document.getElementById('hudStones').textContent = `🎲 ${p.rerollStones}`;
+      const cp = ((s.atk * 520 + s.pen * 340 + s.crit * 340 + s.hp * 35 + (s.wound_control + s.rapid_strike + s.fierce_assault) * 2900) / 1e6).toFixed(2);
+      document.getElementById('hudCp').textContent = `${cp}M`;
+      document.getElementById('drawerResources').textContent = `🪙 ${p.gold} Gold · 🎲 ${p.rerollStones} Reroll Stones`;
 
-      // Render Skill Bar Icons
-      const vis = CLASS_VISUALS[p.classId] || CLASS_VISUALS.assassin;
-      document.getElementById('skillBar').innerHTML = vis.skills.map(
-        ([emo, lbl]) => `<div class="skill-slot">${emo}<span>${lbl}</span></div>`
-      ).join('');
-
-      // 30-Pt Mastery Buckets
-      document.getElementById('bucketPanel').innerHTML = `
-        <div class="bucket-strip">
-          <span>🩸 Wound Ctrl: ${s.wound_control}</span>
-          <span style="color:#b45309">${b.wc} Buckets (+${b.wc}% DMG)</span>
-        </div>
-        <div class="bucket-strip">
-          <span>⚡ Rapid: ${s.rapid_strike} (+${b.rs}%)</span>
-          <span>🔥 Fierce: ${s.fierce_assault} (+${b.fa}%)</span>
-        </div>
-      `;
-
-      // Core Stats
-      document.getElementById('statsGrid').innerHTML = `
-        <div class="s-pill">ATK<b>${s.atk.toLocaleString()}</b></div>
-        <div class="s-pill">PEN<b>${s.pen.toLocaleString()}</b></div>
-        <div class="s-pill">CRIT<b>${s.crit.toLocaleString()}</b></div>
-        <div class="s-pill">HP<b>${s.hp.toLocaleString()}</b></div>
-        <div class="s-pill">DEF<b>${s.def.toLocaleString()}</b></div>
-        <div class="s-pill">BAST/TEN<b>${s.bastion}/${s.tenacity}</b></div>
-      `;
-
-      // Equipped Slots + Artifact Reroll Button
-      document.getElementById('equippedGrid').innerHTML = Object.entries(p.equipped).map(([slot, item]) => {
-        if (!item) {
-          return `<div class="gear-slot" style="opacity:0.65"><b>${slot.toUpperCase()}</b><div>Empty Slot</div></div>`;
-        }
-        const lines = item.rolledLines.map(l => `<div style="color:#b45309;font-weight:800">✦ ${l.stat.replace('_',' ')}: ${l.base}+${l.bonus}</div>`).join('');
-        return `
-          <div class="gear-slot" style="border-color:${item.color}">
-            <div style="font-weight:900;color:${item.color};font-size:11.5px">${item.name}</div>
-            <div style="color:var(--ink-muted);margin:2px 0">${Object.entries(item.baseStats).map(([k,v])=>`${k.toUpperCase()}+${v}`).join(' ')}</div>
-            ${lines}
-            <button class="mini-btn" style="margin-top:6px;width:100%;padding:5px" onclick="rerollSlot('${slot}')">🎲 Reroll</button>
-          </div>
-        `;
-      }).join('');
-
-      // Bag Inventory
-      document.getElementById('bagGrid').innerHTML = p.inventory.length === 0
-        ? `<div style="grid-column:span 2;font-size:12px;color:var(--ink-muted);text-align:center;padding:10px">Clear Dungeons or World Bosses to loot gear!</div>`
-        : p.inventory.map(item => `
-          <div class="gear-slot" style="border-color:${item.color};cursor:pointer" onclick="equipItem('${item.id}')">
-            <div style="font-weight:900;color:${item.color}">${item.name}</div>
-            <div style="font-size:10px;color:var(--ink-muted)">Slot: ${item.slot}</div>
-            ${item.rolledLines.map(l => `<div style="color:#b45309;font-weight:800">+${l.total} ${l.stat.replace('_',' ')}</div>`).join('')}
-          </div>
-        `).join('');
-
-      // Arena ELO
-      document.getElementById('eloBanner').innerHTML = `
-        <span>1v1: ${p.elo.v1}</span>
-        <span>3v3: ${p.elo.v3}</span>
-        <span>5v5: ${p.elo.v5}</span>
-      `;
-    }
-
-    socket.on('player:ready', updateHeroUI);
-    socket.on('player:update', updateHeroUI);
-
-    socket.on('battle:tick', (b) => {
-      activeBattleState = b;
-      document.getElementById('stageBanner').textContent = `⚔️ ${b.title} (${b.timeLeftSec}s)`;
-
-      const mainEnemy = b.teamB[0];
-      if (mainEnemy) {
-        document.getElementById('bossHud').style.display = 'block';
-        const pct = Math.max(0, Math.round((mainEnemy.curHp / mainEnemy.maxHp) * 100));
-        document.getElementById('bossHudName').textContent = b.isLeagueBoss
-          ? `🗿 Parse DMG: ${b.totalHostDamage.toLocaleString()}`
-          : `${mainEnemy.icon} ${mainEnemy.nickname}`;
-        document.getElementById('bossHudHp').textContent = `${pct}%`;
-        document.getElementById('bossHpFill').style.width = `${pct}%`;
-      }
-
-      // Trigger graphical projectiles & floating CRIT numbers from latest combat log
-      const latest = b.logs?.[0] || '';
-      const isCrit = latest.includes('CRIT');
-      const numMatch = latest.match(/:\s*([\d,]+)/);
-      const dmgLabel = numMatch ? (isCrit ? `💥 ${numMatch[1]}!` : numMatch[1]) : '⚔️';
-      const w = canvas.clientWidth || 380;
-      const h = canvas.clientHeight || 270;
-      const vis = CLASS_VISUALS[me?.classId] || CLASS_VISUALS.assassin;
-      spawnCombatFX(w * 0.25, h * 0.66, w * 0.75, h * 0.66, vis.color, dmgLabel, isCrit);
-    });
-
-    socket.on('battle:end', ({ victory, rewardText, droppedItem, player }) => {
-      activeBattleState = null;
-      document.getElementById('bossHud').style.display = 'none';
-      document.getElementById('stageBanner').textContent = '🌲 Wilds Patrol (Idle Farming)';
-      updateHeroUI(player);
-      showToast(droppedItem ? `🎁 Looted: ${droppedItem.name}!` : (victory ? `🏆 ${rewardText}` : `💀 ${rewardText}`));
-    });
-
-    socket.on('worldboss:state', (wb) => {
-      worldBossState = wb;
-      document.getElementById('wbCardName').textContent = wb.name;
-      document.getElementById('wbCardHp').textContent = wb.alive
-        ? `HP: ${wb.hp.toLocaleString()} / ${wb.maxHp.toLocaleString()} · Raiders: ${wb.activeFighters}`
-        : `Slain! Next World Boss spawns in ${wb.respawnInSec}s...`;
-
-      if (inWorldBoss && !activeBattleState) {
-        document.getElementById('stageBanner').textContent = `🌍 ${wb.name}`;
-        document.getElementById('bossHud').style.display = wb.alive ? 'block' : 'none';
-        const pct = wb.maxHp ? Math.round((wb.hp / wb.maxHp) * 100) : 0;
-        document.getElementById('bossHudName').textContent = `👹 World Boss`;
-        document.getElementById('bossHudHp').textContent = `${pct}%`;
-        document.getElementById('bossHpFill').style.width = `${pct}%`;
-      }
-
-      document.getElementById('wbRankList').innerHTML = wb.leaderboard.length === 0
-        ? 'No raiders active yet — tap Join above!'
-        : wb.leaderboard.map((r, i) => `<div style="padding:3px 0;border-bottom:1px solid var(--card-border)">#${i+1} <b>${r.nickname}</b> (${r.classId}) — <b>${r.damage.toLocaleString()}</b> DMG</div>`).join('');
-    });
-
-    socket.on('worldboss:loot', ({ rank, item, player }) => {
-      updateHeroUI(player);
-      showToast(`🎁 World Boss Rank #${rank}: ${item.name}!`);
-    });
-
-    socket.on('world:overview', ({ leagues, onlinePlayers }) => {
-      document.getElementById('onlineHeroesList').innerHTML = onlinePlayers.map(
-        p => `<div style="padding:4px 0;border-bottom:1px solid var(--card-border)">${p.icon} <b>${p.nickname}</b> · 1v1 ELO: <b>${p.elo1v1}</b></div>`
-      ).join('');
-
-      document.getElementById('leagueDirectory').innerHTML = leagues.map(l => `
-        <div class="mode-card">
-          <div>
-            <div class="m-title">[${l.tag}] ${l.name}</div>
-            <div class="m-sub">Members: ${l.memberCount} · 🚩 War Score: <b>${l.warScore}</b></div>
-            ${l.bossBoard.length ? `<div style="font-size:10.5px;color:#7e22ce;font-weight:800">🗿 Top Parse: ${l.bossBoard[0].nickname} (${l.bossBoard[0].damage.toLocaleString()})</div>` : ''}
-          </div>
-          <button class="mini-btn green" onclick="joinLeague('${l.id}')">JOIN</button>
+      // Render 4 Circular Skill Buttons
+      document.getElementById('skillButtons').innerHTML = (p.skills || []).map(sk => `
+        <div class="skill-circle" onclick="castSkill('${sk.id}')">
+          <span>${sk.icon}</span>
+          <div id="cd_${sk.id}" class="skill-cd"></div>
         </div>
       `).join('');
+
+      document.getElementById('heroStatsBox').innerHTML = `
+        <b>${p.icon} ${p.className}</b> · ATK: <b>${s.atk}</b> · PEN: <b>${s.pen}</b> · CRIT: <b>${s.crit}</b> · HP: <b>${s.hp}</b> · DEF: <b>${s.def}</b><br/>
+        <span style="color:#b45309;font-weight:900">🩸 Wound Control: ${s.wound_control} (${b.wc} Buckets = +${b.wc}%)</span><br/>
+        <span>⚡ Rapid Strike: ${s.rapid_strike} (+${b.rs}%) · 🔥 Fierce Assault: ${s.fierce_assault} (+${b.fa}%)</span>
+      `;
+
+      document.getElementById('equippedBox').innerHTML = Object.entries(p.equipped).map(([slot, item]) => {
+        if (!item) return `<div class="p-card" style="opacity:0.65"><b>${slot.toUpperCase()}</b> — Empty</div>`;
+        return `
+          <div class="p-card" style="border-left:4px solid ${item.color}">
+            <div style="display:flex;justify-content:space-between">
+              <b style="color:${item.color}">${item.name}</b>
+              <button class="chat-btn" onclick="socket.emit('gear:reroll','${slot}')">🎲 Reroll</button>
+            </div>
+            <div>${Object.entries(item.baseStats).map(([k,v])=>`${k.toUpperCase()}+${v}`).join(' · ')}</div>
+            ${item.rolledLines.map(l => `<div style="color:#b45309;font-weight:800">✦ ${l.stat}: ${l.base}+${l.bonus} (+${l.total})</div>`).join('')}
+          </div>`;
+      }).join('');
+
+      document.getElementById('bagBox').innerHTML = p.inventory.length === 0
+        ? `<div class="p-card">Hunt 3D World Bosses or Dungeons to drop gear!</div>`
+        : p.inventory.map(item => `
+          <div class="p-card" style="border-left:4px solid ${item.color};cursor:pointer" onclick="socket.emit('gear:equip','${item.id}')">
+            <b style="color:${item.color}">${item.name}</b> (${item.slot}) — Tap to Equip
+            <div>${item.rolledLines.map(l => `+${l.total} ${l.stat}`).join(', ')}</div>
+          </div>`).join('');
+
+      document.getElementById('eloBox').innerHTML = `<b>🏆 Ranked ELO</b> — 1v1: <b>${p.elo.v1}</b> · 3v3: <b>${p.elo.v3}</b> · 5v5: <b>${p.elo.v5}</b>`;
+    }
+
+    socket.on('player:ready', ({ player, chatHistory }) => {
+      localPos.x = player.x;
+      localPos.z = player.z;
+      renderMyProfile(player);
+      document.getElementById('chatFeed').innerHTML = '';
+      chatHistory.forEach(appendChatLine);
+    });
+
+    socket.on('player:update', renderMyProfile);
+
+    socket.on('chat:message', appendChatLine);
+
+    socket.on('world:snapshot', (snap) => {
+      latestSnapshot = snap;
+      // Clean disconnected players' 3D meshes
+      const activeIds = new Set(snap.players.map(p => p.id));
+      for (const [id, entry] of playerMeshes.entries()) {
+        if (!activeIds.has(id)) {
+          scene.remove(entry.group);
+          entry.nameplate.remove();
+          playerMeshes.delete(id);
+        }
+      }
+      if (me) {
+        const mySnap = snap.players.find(p => p.id === me.id);
+        if (mySnap) {
+          const pct = Math.max(0, Math.round((mySnap.curHp / mySnap.maxHp) * 100));
+          document.getElementById('hudHpFill').style.width = pct + '%';
+        }
+      }
+    });
+
+    socket.on('world:aoeTelegraph', (tg) => {
+      const group = new THREE.Group();
+      group.position.set(tg.x, 0.09, tg.z);
+
+      const outer = new THREE.Mesh(
+        new THREE.RingGeometry(tg.radius - 0.25, tg.radius, 40),
+        new THREE.MeshBasicMaterial({ color: 0xff2a2a, side: THREE.DoubleSide })
+      );
+      outer.rotation.x = -Math.PI / 2;
+      group.add(outer);
+
+      const fill = new THREE.Mesh(
+        new THREE.CircleGeometry(tg.radius, 40),
+        new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+      );
+      fill.rotation.x = -Math.PI / 2;
+      fill.scale.set(0.05, 0.05, 1);
+      group.add(fill);
+
+      scene.add(group);
+      aoeMeshes.set(tg.id, { group, fill, born: Date.now(), duration: tg.durationMs });
+    });
+
+    socket.on('world:aoeExplode', ({ id, x, z }) => {
+      const aoe = aoeMeshes.get(id);
+      if (aoe) {
+        scene.remove(aoe.group);
+        aoeMeshes.delete(id);
+      }
+      spawnFloatingText3D(x, 2.5, z, '💥 SLAM!', '#ff4d6d', 20);
+    });
+
+    socket.on('world:skillVFX', ({ x, z, tx, tz, color, skillName }) => {
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 10, 10),
+        new THREE.MeshBasicMaterial({ color })
+      );
+      const from = new THREE.Vector3(x, 1.5, z);
+      const to = new THREE.Vector3(tx, 2.2, tz);
+      orb.position.copy(from);
+      scene.add(orb);
+      fxProjectiles.push({ mesh: orb, from, to, p: 0 });
+      spawnFloatingText3D(x, 3.6, z, skillName, '#c084fc', 13);
+    });
+
+    socket.on('world:hitFX', ({ x, z, amount, isCrit, isMiss, targetType }) => {
+      if (isMiss) {
+        spawnFloatingText3D(x, 3.5, z, 'Miss', '#cbd5e1', 16);
+      } else if (targetType === 'player') {
+        spawnFloatingText3D(x, 2.8, z, `-${amount.toLocaleString()}`, '#ff4d6d', 20);
+      } else {
+        spawnFloatingText3D(
+          x, 4.5, z,
+          isCrit ? `⚡${amount.toLocaleString()}` : amount.toLocaleString(),
+          isCrit ? '#fde047' : '#ffffff',
+          isCrit ? 25 : 18
+        );
+      }
+    });
+
+    socket.on('player:died', ({ bossName, reviveSeconds }) => {
+      if (me) me.deadUntil = Date.now() + reviveSeconds * 1000;
+      document.getElementById('reviveTitle').textContent = `You have been defeated by ${bossName}!`;
+      document.getElementById('reviveModal').style.display = 'flex';
+      let left = reviveSeconds;
+      document.getElementById('reviveCount').textContent = left;
+      clearInterval(window._revTimer);
+      window._revTimer = setInterval(() => {
+        left = Math.max(0, left - 1);
+        document.getElementById('reviveCount').textContent = left;
+        if (left <= 0) clearInterval(window._revTimer);
+      }, 1000);
+    });
+
+    socket.on('player:revived', ({ x, z }) => {
+      if (me) me.deadUntil = 0;
+      localPos.x = x;
+      localPos.z = z;
+      clearInterval(window._revTimer);
+      document.getElementById('reviveModal').style.display = 'none';
+      showToast('✨ Revived! Back in the fight!');
+    });
+
+    socket.on('world:bossLoot', ({ bossName, rank, item, player }) => {
+      renderMyProfile(player);
+      showToast(`🎁 ${bossName} Rank #${rank}: Looted [${item.name}]!`);
+    });
+
+    socket.on('world:directory', ({ leagues }) => {
+      document.getElementById('leaguesListBox').innerHTML = leagues.map(l => `
+        <div class="p-card">
+          <div style="display:flex;justify-content:space-between">
+            <b>[${l.tag}] ${l.name}</b>
+            <button class="chat-btn" onclick="socket.emit('league:createOrJoin',{leagueId:'${l.id}'})">JOIN</button>
+          </div>
+          <div>Members: ${l.memberCount} · 🚩 War Score: <b>${l.warScore}</b></div>
+          ${l.bossBoard.length ? `<div style="color:#7c3aed;font-weight:800">🗿 Top Parse: ${l.bossBoard[0].nickname} (${l.bossBoard[0].damage.toLocaleString()})</div>` : ''}
+        </div>`).join('');
+    });
+
+    socket.on('instance:tick', (b) => {
+      document.getElementById('instanceLiveBox').innerHTML = `
+        <b>⚔️ ${b.title} (${b.timeLeftSec}s)</b><br/>
+        <div style="margin:6px 0;color:#15803d">Allies: ${b.teamA.map(u => `${u.icon}${u.nickname} (${u.pct}%)`).join(' · ')}</div>
+        <div style="margin:6px 0;color:#b91c1c">Boss/Enemies: ${b.teamB.map(u => `${u.icon}${u.nickname} (${u.pct}%)`).join(' · ')}</div>
+        <div style="background:#111629;color:#f8fafc;padding:8px;border-radius:8px;font-size:11px">${b.logs.join('<br/>')}</div>
+      `;
+    });
+
+    socket.on('instance:end', ({ rewardText, player }) => {
+      renderMyProfile(player);
+      showToast(`🏆 ${rewardText}`);
+      document.getElementById('instanceLiveBox').innerHTML = `<b style="color:#15803d">🏆 ${rewardText}</b>`;
     });
   </script>
 </body>
