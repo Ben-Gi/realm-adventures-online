@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Realm Adventures Online — Multiplayer RPG</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #131a2a;
+      --border: #24304d;
+      --accent: #f59e0b;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .login-overlay {
+      position: fixed; inset: 0; background: rgba(7, 10, 18, 0.96);
+      display: flex; align-items: center; justify-content: center; z-index: 50;
+    }
+    .login-box {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 28px; width: 92%; max-width: 440px;
+    }
+    input, select, button {
+      padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0d1322; color: var(--text); font-size: 14px;
+    }
+    button {
+      cursor: pointer; background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border: none; font-weight: 700; color: #fff;
+    }
+    button.secondary { background: #1e293b; border: 1px solid var(--border); }
+    button:hover { opacity: 0.92; }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 14px;
+      justify-content: space-between; align-items: center;
+    }
+    .grid {
+      display: grid; grid-template-columns: 330px 1fr 340px; gap: 16px;
+      padding: 16px; max-width: 1500px; margin: 0 auto;
+    }
+    @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-bottom: 14px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 15px; color: var(--accent); text-transform: uppercase; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 13px; }
+    .stat-box { background: #0d1322; padding: 6px 8px; border-radius: 6px; }
+    .mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+    .hp-bar { background: #1e293b; height: 14px; border-radius: 7px; overflow: hidden; margin: 4px 0; }
+    .hp-fill { background: linear-gradient(90deg, #ef4444, #f97316); height: 100%; transition: width 0.3s; }
+    .ally-fill { background: linear-gradient(90deg, #22c55e, #10b981); height: 100%; transition: width 0.3s; }
+    .log-box {
+      background: #080c14; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; height: 190px; overflow-y: auto; font-size: 12px; line-height: 1.5;
+    }
+    .item-card {
+      background: #0d1322; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px; margin-bottom: 8px; font-size: 12px;
+    }
+    .tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; background: #1e293b; }
+  </style>
+</head>
+<body>
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-box">
+      <h2 style="margin-top:0;color:var(--accent)">⚔️ Realm Adventures Online</h2>
+      <p style="font-size:13px;color:#94a3b8">Choose your nickname and class to enter the live multiplayer realm.</p>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <input id="nickInput" placeholder="Enter Nickname (e.g. NS EVRY)" maxlength="18" />
+        <select id="classInput">
+          <option value="assassin">🗡️ Shadow Assassin (Bleed / Wound Control)</option>
+          <option value="archer">🏹 Windrunner Archer (Crit / Piercing)</option>
+          <option value="mage">🔮 Arcane Mage (AoE / Fierce Assault)</option>
+          <option value="priest">✨ Celestial Priest (Healer / Party Shield)</option>
+          <option value="tank">🛡️ Vanguard Tank (Taunt / High Threat)</option>
+        </select>
+        <button onclick="joinGame()">ENTER REALM</button>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div>
+      <strong id="hdrHero" style="font-size:17px">Not Connected</strong>
+      <span id="hdrLeague" class="tag" style="margin-left:8px"></span>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span id="hdrResources" style="font-size:13px;color:var(--cyan)"></span>
+      <select id="switchClassSelect" onchange="switchClass(this.value)">
+        <option value="">Switch Class...</option>
+        <option value="assassin">🗡️ Assassin</option>
+        <option value="archer">🏹 Archer</option>
+        <option value="mage">🔮 Mage</option>
+        <option value="priest">✨ Priest</option>
+        <option value="tank">🛡️ Tank</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT COLUMN: Character Stats, 30-pt Mastery Buckets & Equipped Gear Rerolling -->
+    <div>
+      <div class="card">
+        <h3>📊 Character & 30-Pt Mastery Buckets</h3>
+        <div id="statsPanel" class="stat-grid"></div>
+      </div>
+
+      <div class="card">
+        <h3>🛡️ Equipped Gear & Artifact Reroll</h3>
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Click Reroll (1 Stone) to chase Double Wound Control / Rapid Strike!</div>
+        <div id="equippedPanel"></div>
+      </div>
+
+      <div class="card">
+        <h3>🎒 Loot Bag (Click to Equip)</h3>
+        <div id="inventoryPanel" style="max-height:240px;overflow-y:auto"></div>
+      </div>
+    </div>
+
+    <!-- CENTER COLUMN: Open World Boss + Dungeons/Arenas + Live Combat Feed -->
+    <div>
+      <div class="card" style="border-color:#f59e0b">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0">🌍 Open World Boss (Live Multiplayer Drops)</h3>
+          <button id="wbBtn" onclick="toggleWorldBoss()">Join World Boss Fight</button>
+        </div>
+        <div id="wbTitle" style="font-weight:700;margin-top:8px">Loading World Boss...</div>
+        <div class="hp-bar"><div id="wbHpFill" class="hp-fill" style="width:100%"></div></div>
+        <div id="wbMeta" style="font-size:12px;color:#94a3b8"></div>
+        <div id="wbBoard" style="font-size:12px;margin-top:8px"></div>
+      </div>
+
+      <div class="card">
+        <h3>🏰 Dungeons, PvP Arenas & League Modes</h3>
+        <div class="mode-grid">
+          <button onclick="startMode('SOLO_DUNGEON')">Solo Dungeon</button>
+          <button onclick="startMode('TRIO_DUNGEON')">3-Man Dungeon</button>
+          <button onclick="startMode('GROUP_DUNGEON')">5-Man Raid Dungeon</button>
+          <button class="secondary" onclick="startMode('ARENA_1V1')">⚔️ PvP Arena 1v1</button>
+          <button class="secondary" onclick="startMode('ARENA_3V3')">⚔️ PvP Arena 3v3</button>
+          <button class="secondary" onclick="startMode('ARENA_5V5')">⚔️ PvP Arena 5v5</button>
+          <button style="background:#7c3aed" onclick="startMode('LEAGUE_BOSS')">🗿 League Boss (No-Atk)</button>
+          <button style="background:#dc2626" onclick="startMode('LEAGUE_WAR')">🚩 League War (5v5 GvG)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between">
+          <h3 id="battleTitle" style="margin:0">⚡ Live Battle Arena</h3>
+          <span id="battleTimer" style="font-size:12px;color:var(--cyan)">Idle</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0">
+          <div>
+            <div style="font-size:12px;color:var(--green);margin-bottom:4px">ALLIED PARTY</div>
+            <div id="teamAPanel"></div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--red);margin-bottom:4px">OPPONENTS / BOSS</div>
+            <div id="teamBPanel"></div>
+          </div>
+        </div>
+        <div id="combatLogs" class="log-box">Select any Dungeon, PvP Arena, League Boss, or World Boss above to fight!</div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Leagues, League Boss Ranking, League Wars & Online Players -->
+    <div>
+      <div class="card">
+        <h3>🏛️ Clans / Leagues & Wars</h3>
+        <div style="display:flex;gap:6px;margin-bottom:10px">
+          <input id="lgName" placeholder="New League Name" style="flex:1;width:90px" />
+          <input id="lgTag" placeholder="TAG" maxlength="4" style="width:62px" />
+          <button onclick="createLeague()">Create</button>
+        </div>
+        <div id="leaguesPanel"></div>
+      </div>
+
+      <div class="card">
+        <h3>🟢 Online Players & 1v1 ELO</h3>
+        <div id="onlinePanel" style="font-size:13px"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    let me = null;
+    let inWorldBoss = false;
+
+    function joinGame() {
+      const nickname = document.getElementById('nickInput').value || 'NS EVRY';
+      const classId = document.getElementById('classInput').value;
+      socket.emit('player:join', { nickname, classId });
+    }
+
+    function switchClass(cls) {
+      if (!cls) return;
+      socket.emit('player:switchClass', cls);
+      document.getElementById('switchClassSelect').value = '';
+    }
+
+    function startMode(mode) {
+      socket.emit('battle:start', mode);
+    }
+
+    function equipItem(id) {
+      socket.emit('gear:equip', id);
+    }
+
+    function rerollSlot(slot) {
+      socket.emit('gear:reroll', slot);
+    }
+
+    function toggleWorldBoss() {
+      inWorldBoss = !inWorldBoss;
+      socket.emit('worldboss:toggle', inWorldBoss);
+      document.getElementById('wbBtn').textContent = inWorldBoss ? 'Leave World Boss' : 'Join World Boss Fight';
+    }
+
+    function createLeague() {
+      const name = document.getElementById('lgName').value.trim();
+      const tag = document.getElementById('lgTag').value.trim();
+      if (!name || !tag) return;
+      socket.emit('league:createOrJoin', { name, tag });
+      document.getElementById('lgName').value = '';
+      document.getElementById('lgTag').value = '';
+    }
+
+    function joinLeague(leagueId) {
+      socket.emit('league:createOrJoin', { leagueId });
+    }
+
+    function renderPlayer(p) {
+      me = p;
+      document.getElementById('loginOverlay').style.display = 'none';
+      document.getElementById('hdrHero').textContent = `${p.icon} ${p.nickname} — ${p.className} (Lv.${p.level})`;
+      document.getElementById('hdrLeague').textContent = `League: ${p.leagueId}`;
+      document.getElementById('hdrResources').textContent =
+        `🪙 ${p.gold} Gold | 🎲 ${p.rerollStones} Reroll Stones | 🏆 ELO 1v1: ${p.elo.v1} / 3v3: ${p.elo.v3} / 5v5: ${p.elo.v5}`;
+
+      const s = p.stats;
+      const b = p.buckets;
+      document.getElementById('statsPanel').innerHTML = `
+        <div class="stat-box">ATK: <b>${s.atk.toLocaleString()}</b></div>
+        <div class="stat-box">PEN: <b>${s.pen.toLocaleString()}</b></div>
+        <div class="stat-box">CRIT: <b>${s.crit.toLocaleString()}</b></div>
+        <div class="stat-box">HP: <b>${s.hp.toLocaleString()}</b></div>
+        <div class="stat-box">DEF: <b>${s.def.toLocaleString()}</b></div>
+        <div class="stat-box">HIT / EVA: <b>${s.hit} / ${s.eva}</b></div>
+        <div class="stat-box" style="grid-column:span 2;border-left:3px solid var(--accent)">
+          Wound Control: <b>${s.wound_control}</b> (${b.wc} Buckets = +${b.wc}%)
+        </div>
+        <div class="stat-box" style="grid-column:span 2;border-left:3px solid var(--cyan)">
+          Rapid Strike: <b>${s.rapid_strike}</b> (+${b.rs}%) | Fierce: <b>${s.fierce_assault}</b> (+${b.fa}%)
+        </div>
+        <div class="stat-box" style="grid-column:span 2">
+          Bastion: <b>${s.bastion}</b> | Tenacity: <b>${s.tenacity}</b> | Taming: <b>${s.taming}</b>
+        </div>
+      `;
+
+      const eqHtml = Object.entries(p.equipped).map(([slot, item]) => {
+        if (!item) return `<div class="item-card"><span class="tag">${slot}</span> Empty Slot</div>`;
+        const baseStr = Object.entries(item.baseStats).map(([k, v]) => `${k.toUpperCase()} +${v}`).join(' · ');
+        const linesStr = item.rolledLines.map(l => `<div style="color:#fbbf24">✦ ${l.stat}: ${l.base}+${l.bonus} (<b>+${l.total}</b>)</div>`).join('');
+        return `
+          <div class="item-card" style="border-left:3px solid ${item.color}">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="color:${item.color}">${item.name}</strong>
+              <button class="secondary" style="padding:3px 8px;font-size:11px" onclick="rerollSlot('${slot}')">🎲 Reroll</button>
+            </div>
+            <div style="color:#94a3b8;margin:3px 0">${baseStr}</div>
+            ${linesStr}
+          </div>`;
+      }).join('');
+      document.getElementById('equippedPanel').innerHTML = eqHtml;
+
+      document.getElementById('inventoryPanel').innerHTML = p.inventory.length === 0
+        ? '<div style="font-size:12px;color:#64748b">Kill World Bosses or Dungeon Bosses to get gear drops!</div>'
+        : p.inventory.map(item => `
+          <div class="item-card" style="border-left:3px solid ${item.color};cursor:pointer" onclick="equipItem('${item.id}')">
+            <strong style="color:${item.color}">${item.name}</strong> <span class="tag">${item.slot}</span>
+            <div style="color:#fbbf24">${item.rolledLines.map(l => `${l.stat} +${l.total}`).join(', ')}</div>
+          </div>`).join('');
+    }
+
+    socket.on('player:ready', renderPlayer);
+    socket.on('player:update', renderPlayer);
+
+    socket.on('battle:tick', (b) => {
+      document.getElementById('battleTitle').textContent = `⚔️ ${b.title}`;
+      document.getElementById('battleTimer').textContent = b.isLeagueBoss
+        ? `Parse DMG: ${b.totalHostDamage.toLocaleString()} (${b.timeLeftSec}s)`
+        : `${b.timeLeftSec}s left`;
+
+      const renderUnits = (arr, cls) => arr.map(u => {
+        const pct = Math.max(0, Math.round((u.curHp / u.maxHp) * 100));
+        return `
+          <div style="font-size:12px;margin-bottom:6px">
+            <div style="display:flex;justify-content:space-between">
+              <span>${u.icon} ${u.nickname}</span>
+              <span>${u.curHp.toLocaleString()} HP ${u.shield ? `(+${u.shield}🛡️)` : ''}</span>
+            </div>
+            <div class="hp-bar" style="height:8px"><div class="${cls}" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('teamAPanel').innerHTML = renderUnits(b.teamA, 'ally-fill');
+      document.getElementById('teamBPanel').innerHTML = renderUnits(b.teamB, 'hp-fill');
+      document.getElementById('combatLogs').innerHTML = b.logs.map(l => `<div>${l}</div>`).join('');
+    });
+
+    socket.on('battle:end', ({ rewardText, player }) => {
+      renderPlayer(player);
+      document.getElementById('battleTimer').textContent = 'Finished';
+      const box = document.getElementById('combatLogs');
+      box.innerHTML = `<div style="color:#22c55e;font-weight:700;margin-bottom:6px">🏆 ${rewardText}</div>` + box.innerHTML;
+    });
+
+    socket.on('worldboss:state', (wb) => {
+      document.getElementById('wbTitle').textContent = wb.alive
+        ? `${wb.name} — ${wb.hp.toLocaleString()} / ${wb.maxHp.toLocaleString()} HP`
+        : `${wb.name} — DEFEATED (Respawning in ${wb.respawnInSec}s...)`;
+      const pct = wb.maxHp ? Math.round((wb.hp / wb.maxHp) * 100) : 0;
+      document.getElementById('wbHpFill').style.width = pct + '%';
+      document.getElementById('wbMeta').textContent = `Active Raiders: ${wb.activeFighters}`;
+      document.getElementById('wbBoard').innerHTML = wb.leaderboard.map(
+        (r, i) => `<div>#${i + 1} <b>${r.nickname}</b> (${r.classId}): ${r.damage.toLocaleString()} DMG</div>`
+      ).join('');
+    });
+
+    socket.on('worldboss:loot', ({ rank, damage, item, player }) => {
+      renderPlayer(player);
+      const box = document.getElementById('combatLogs');
+      box.innerHTML = `<div style="color:${item.color};font-weight:700">🎁 WORLD BOSS DROP (Rank #${rank}, ${damage.toLocaleString()} DMG): Looted [${item.name}]! Check your Loot Bag!</div>` + box.innerHTML;
+    });
+
+    socket.on('world:overview', ({ leagues, onlinePlayers }) => {
+      document.getElementById('leaguesPanel').innerHTML = leagues.map(l => `
+        <div class="item-card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>[${l.tag}] ${l.name}</strong>
+            <button class="secondary" style="padding:3px 8px;font-size:11px" onclick="joinLeague('${l.id}')">Join</button>
+          </div>
+          <div style="color:#94a3b8;margin-top:3px">Members: ${l.memberCount} | 🚩 War Score: <b>${l.warScore}</b></div>
+          ${l.bossBoard.length ? `<div style="margin-top:4px;color:#c084fc">🗿 Top Boss Parse: ${l.bossBoard.map(b => `${b.nickname} (${b.damage.toLocaleString()})`).join(', ')}</div>` : ''}
+        </div>
+      `).join('');
+
+      document.getElementById('onlinePanel').innerHTML = onlinePlayers.map(
+        p => `<div style="padding:4px 0;border-bottom:1px solid #1e293b">${p.icon} <b>${p.nickname}</b> — 1v1 ELO: ${p.elo1v1}</div>`
+      ).join('');
+    });
+  </script>
+</body>
+</html>
