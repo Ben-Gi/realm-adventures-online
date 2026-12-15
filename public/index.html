@@ -3,379 +3,459 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Sanctum MMO — WoW × Cabal 3D Dungeon</title>
+  <title>The Shattered Sanctum — WoW × Cabal 3D Dungeon</title>
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #090d16; color: #f8fafc; }
-    #c3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
-    #hudOverlay { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #080c14; color: #f8fafc; }
+    #view3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    #uiLayer { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 
-    /* JOIN SCREEN */
-    #joinScreen {
-      position: fixed; inset: 0; z-index: 50; background: rgba(9, 13, 22, 0.94);
+    /* JOIN OVERLAY */
+    #joinOverlay {
+      position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 20, 0.88);
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
-    .join-card {
-      width: 100%; max-width: 360px; background: #131b2e; border: 1.5px solid #38bdf8;
+    .join-panel {
+      width: 100%; max-width: 350px; background: #111827; border: 1.5px solid #38bdf8;
       border-radius: 16px; padding: 20px; text-align: center;
     }
-    .join-card input {
-      width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #334155;
-      background: #0b101d; color: #fff; font-size: 15px; margin: 12px 0; outline: none;
+    .join-panel input {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155;
+      background: #090e1a; color: #fff; font-size: 15px; margin: 12px 0; outline: none;
     }
-    .join-card button {
+    .join-panel button {
       width: 100%; padding: 12px; border-radius: 10px; border: none;
       background: linear-gradient(90deg, #0284c7, #6366f1); color: #fff; font-weight: 800; font-size: 15px; cursor: pointer;
     }
 
-    /* TOP BOSS BAR */
-    .boss-bar-wrap {
+    /* BOSS BAR */
+    .boss-hud {
       position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-      width: min(64vw, 320px); z-index: 10; pointer-events: none;
+      width: min(64vw, 330px); z-index: 10; pointer-events: none;
     }
-    .boss-bar-bg { height: 12px; background: rgba(15,23,42,0.85); border: 1px solid #f59e0b; border-radius: 999px; overflow: hidden; margin-top: 3px; }
-    .boss-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f59e0b); transition: width 0.15s linear; }
+    .boss-track { height: 12px; background: rgba(15,23,42,0.88); border: 1px solid #f59e0b; border-radius: 999px; overflow: hidden; margin-top: 3px; }
+    .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f59e0b); transition: width 0.14s linear; }
 
-    /* LEFT LIVE DPS METER */
-    .dps-panel {
-      position: fixed; top: 56px; left: 10px; width: 158px; z-index: 10;
-      background: rgba(11, 16, 29, 0.78); border: 1px solid rgba(148, 163, 184, 0.28);
+    /* LIVE DPS METER */
+    .dps-hud {
+      position: fixed; top: 56px; left: 10px; width: 162px; z-index: 10;
+      background: rgba(11, 16, 29, 0.8); border: 1px solid rgba(148, 163, 184, 0.28);
       border-radius: 10px; padding: 7px 9px; font-size: 11px; pointer-events: none;
     }
-    .dps-row { display: flex; justify-content: space-between; margin-top: 3px; }
+    .dps-item { display: flex; justify-content: space-between; margin-top: 3px; }
 
-    /* JOYSTICK (BOTTOM LEFT) */
-    .joy-pad {
-      position: fixed; left: 16px; bottom: 118px; width: 92px; height: 92px;
-      border-radius: 50%; background: rgba(255,255,255,0.08); border: 1.5px solid rgba(56,189,248,0.45);
+    /* JOYSTICK */
+    .joy-zone {
+      position: fixed; left: 16px; bottom: 116px; width: 92px; height: 92px;
+      border-radius: 50%; background: rgba(255,255,255,0.08); border: 1.5px solid rgba(56,189,248,0.5);
       z-index: 15; touch-action: none; pointer-events: auto;
     }
-    .joy-stick {
+    .joy-knob {
       position: absolute; left: 28px; top: 28px; width: 36px; height: 36px;
       border-radius: 50%; background: radial-gradient(circle, #38bdf8, #2563eb); pointer-events: none;
     }
 
-    /* 6-SLOT WOW x CABAL SKILL BAR (BOTTOM RIGHT) */
-    .skill-grid {
+    /* 6-SLOT SKILL BAR */
+    .skill-bar {
       position: fixed; right: 12px; bottom: 114px; z-index: 15;
-      display: grid; grid-template-columns: repeat(3, 52px); gap: 7px; pointer-events: auto;
+      display: grid; grid-template-columns: repeat(3, 54px); gap: 7px; pointer-events: auto;
     }
-    .sk-btn {
-      width: 52px; height: 52px; border-radius: 14px;
-      background: rgba(15, 23, 42, 0.88); border: 1.5px solid #38bdf8;
+    .sk-slot {
+      width: 54px; height: 54px; border-radius: 14px;
+      background: rgba(15, 23, 42, 0.9); border: 1.5px solid #38bdf8;
       color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
       font-size: 18px; cursor: pointer; position: relative;
     }
-    .sk-btn span { font-size: 8px; color: #cbd5e1; margin-top: 1px; }
+    .sk-slot .sub { font-size: 8px; color: #cbd5e1; margin-top: 1px; }
     .sk-cd {
-      position: absolute; inset: 0; border-radius: 13px; background: rgba(0,0,0,0.72);
+      position: absolute; inset: 0; border-radius: 13px; background: rgba(0,0,0,0.74);
       color: #fde047; font-size: 12px; font-weight: 800; display: none; align-items: center; justify-content: center;
     }
 
-    /* COMPACT DUNGEON CHAT (BOTTOM) */
-    .chat-box {
+    /* CHAT DOCK */
+    .chat-dock {
       position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 16;
-      background: rgba(11, 16, 29, 0.85); border: 1px solid rgba(148,163,184,0.25);
+      background: rgba(11, 16, 29, 0.86); border: 1px solid rgba(148,163,184,0.25);
       border-radius: 10px; padding: 5px 8px; pointer-events: auto;
     }
-    .chat-log { max-height: 46px; overflow-y: auto; font-size: 11px; line-height: 1.35; margin-bottom: 4px; }
-    .chat-row { display: flex; gap: 6px; }
-    .chat-row input { flex: 1; background: rgba(255,255,255,0.08); border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; color: #fff; font-size: 12px; outline: none; }
-    .chat-row button { background: #0284c7; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 700; font-size: 11px; cursor: pointer; }
+    .chat-scroll { max-height: 46px; overflow-y: auto; font-size: 11px; line-height: 1.35; margin-bottom: 4px; }
+    .chat-form { display: flex; gap: 6px; }
+    .chat-form input { flex: 1; background: rgba(255,255,255,0.08); border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; color: #fff; font-size: 12px; outline: none; }
+    .chat-form button { background: #0284c7; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 700; font-size: 11px; cursor: pointer; }
 
-    .tag-3d { position: absolute; transform: translate(-50%, -100%); font-size: 10px; font-weight: 800; text-shadow: 0 1px 3px #000; white-space: nowrap; }
-    .pop-num {
+    .name-tag { position: absolute; transform: translate(-50%, -100%); font-size: 10px; font-weight: 800; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+    .dmg-float {
       position: absolute; transform: translate(-50%, -50%); font-weight: 900;
       text-shadow: 0 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
-      animation: riseFade 0.8s ease-out forwards;
+      animation: dmgRise 0.8s ease-out forwards;
     }
-    @keyframes riseFade {
+    @keyframes dmgRise {
       0% { opacity: 1; transform: translate(-50%, -20%) scale(0.8); }
       100% { opacity: 0; transform: translate(-50%, -140%) scale(1.05); }
     }
   </style>
 </head>
 <body>
-  <canvas id="c3d"></canvas>
-  <div id="hudOverlay"></div>
+  <canvas id="view3d"></canvas>
+  <div id="uiLayer"></div>
 
-  <div id="joinScreen">
-    <div class="join-card">
+  <div id="joinOverlay">
+    <div class="join-panel">
       <h3 style="margin:0;color:#38bdf8">THE SHATTERED SANCTUM</h3>
       <div style="font-size:12px;color:#94a3b8;margin-top:4px">1-Dungeon 3D MMORPG · WoW × Cabal Combat</div>
-      <input id="heroName" placeholder="Enter character name..." maxlength="14" />
-      <button onclick="joinDungeon()">ENTER DUNGEON</button>
+      <input id="nameInput" placeholder="Character name..." maxlength="14" />
+      <button id="enterBtn" onclick="enterDungeon()">ENTER DUNGEON</button>
     </div>
   </div>
 
-  <div class="boss-bar-wrap">
+  <div class="boss-hud">
     <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;text-shadow:0 1px 3px #000">
-      <span id="bossTitle">Malakor, Sanctum Wyrm (Lv.15)</span>
-      <span id="bossHpTxt">100%</span>
+      <span id="bossName">Malakor, Sanctum Wyrm (Lv.18)</span>
+      <span id="bossPct">100%</span>
     </div>
-    <div class="boss-bar-bg"><div id="bossHpFill" class="boss-bar-fill"></div></div>
+    <div class="boss-track"><div id="bossBar" class="boss-fill"></div></div>
   </div>
 
-  <div class="dps-panel">
+  <div class="dps-hud">
     <div style="font-weight:800;color:#38bdf8;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:3px">LIVE DPS METER</div>
-    <div id="dpsList">Waiting for combat...</div>
+    <div id="dpsRows">Attack mobs or boss to parse...</div>
   </div>
 
-  <div id="joyPad" class="joy-pad"><div id="joyStick" class="joy-stick"></div></div>
-  <div id="skillGrid" class="skill-grid"></div>
+  <div id="joyZone" class="joy-zone"><div id="joyKnob" class="joy-knob"></div></div>
+  <div id="skillBar" class="skill-bar"></div>
 
-  <div class="chat-box">
-    <div id="chatLog" class="chat-log"></div>
-    <div class="chat-row">
-      <input id="chatInput" placeholder="Party chat..." maxlength="140" onkeydown="if(event.key==='Enter')sendMsg()" />
-      <button onclick="sendMsg()">Send</button>
+  <div class="chat-dock">
+    <div id="chatScroll" class="chat-scroll"></div>
+    <div class="chat-form">
+      <input id="chatBox" placeholder="Chat in dungeon..." maxlength="140" onkeydown="if(event.key==='Enter')sendChat()" />
+      <button onclick="sendChat()">Send</button>
     </div>
   </div>
 
   <script>
-    // Optional external/local .glb model URLs (falls back cleanly to stylized rigs if null/unreachable)
-    const PUBLIC_GLB_URLS = {
+    // Optional .glb URLs (e.g. '/models/warrior.glb', '/models/dragon.glb', '/models/skeleton.glb')
+    const GLB_MODEL_URLS = {
       hero: null,
       dragon: null,
       skeleton: null,
       slime: null,
-      bat: null
+      golem: null
     };
 
     const socket = io();
     const gltfLoader = THREE.GLTFLoader ? new THREE.GLTFLoader() : null;
+    const loadedGlbTemplates = new Map();
 
+    let joined = false;
     let myId = null;
-    let skillsMeta = [];
-    let cdEnds = {};
-    let pos = { x: 0, z: 6, rotY: Math.PI };
+    let skills = [];
+    let cdMap = {};
+    let localPos = { x: 0, z: 7, rotY: Math.PI };
+    let moveTarget = null; // For tap-to-move on ground
     let joy = { x: 0, y: 0 };
-    let keys = {};
-    let latestState = { mobs: [], boss: null, players: [], dpsBoard: [] };
+    let pressedKeys = {};
+    let dungeonSnap = { mobs: [], boss: null, players: [], dpsBoard: [] };
 
-    function joinDungeon() {
-      const n = document.getElementById('heroName').value.trim() || 'Vanguard';
-      socket.emit('player:join', n);
-    }
-
-    function sendMsg() {
-      const inp = document.getElementById('chatInput');
-      if (!inp.value.trim()) return;
-      socket.emit('chat:send', inp.value.trim());
-      inp.value = '';
-    }
-
-    // Mobile-friendly Three.js renderer (capped DPR for smooth battery & FPS)
-    const canvas = document.getElementById('c3d');
+    const canvas = document.getElementById('view3d');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputEncoding = THREE.sRGBEncoding;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0d1322);
-    scene.fog = new THREE.FogExp2(0x0d1322, 0.018);
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.017);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 140);
-    scene.add(new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 0.95));
-    const keyLight = new THREE.DirectionalLight(0x93c5fd, 0.9);
-    keyLight.position.set(16, 28, 14);
-    scene.add(keyLight);
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.0));
+    const dirLight = new THREE.DirectionalLight(0x93c5fd, 0.95);
+    dirLight.position.set(15, 28, 16);
+    scene.add(dirLight);
 
-    // Single Dungeon Floor + Sanctum Pillars
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(54, 60),
+    const floorMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(52, 56),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
     );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0, -8);
-    scene.add(floor);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.set(0, 0, -8);
+    scene.add(floorMesh);
 
-    const grid = new THREE.GridHelper(50, 20, 0x334155, 0x1e293b);
-    grid.position.set(0, 0.02, -8);
-    scene.add(grid);
+    const gridFloor = new THREE.GridHelper(48, 24, 0x334155, 0x1e293b);
+    gridFloor.position.set(0, 0.02, -8);
+    scene.add(gridFloor);
 
-    const pillarGeo = new THREE.CylinderGeometry(0.8, 1.0, 5.5, 8);
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
-    [[-16, -24], [16, -24], [-16, -6], [16, -6], [-16, 10], [16, 10]].forEach(([px, pz]) => {
-      const p = new THREE.Mesh(pillarGeo, pillarMat);
-      p.position.set(px, 2.75, pz);
-      scene.add(p);
+    const colGeo = new THREE.CylinderGeometry(0.75, 0.9, 5, 8);
+    const colMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+    [[-15, -22], [15, -22], [-15, -8], [15, -8], [-15, 8], [15, 8]].forEach(([x, z]) => {
+      const c = new THREE.Mesh(colGeo, colMat);
+      c.position.set(x, 2.5, z);
+      scene.add(c);
     });
 
-    const playerVisuals = new Map();
-    const mobVisuals = new Map();
-    const aoeVisuals = new Map();
-    const fxShots = [];
-    let bossVisual = null;
+    const heroRigs = new Map();
+    const mobRigs = new Map();
+    const aoeCircles = new Map();
+    const shots = [];
+    let bossRig = null;
 
-    function tryLoadGlb(key, targetGroup, scaleTarget) {
-      const url = PUBLIC_GLB_URLS[key];
+    function attachGlbIfConfigured(key, container, targetHeight) {
+      const url = GLB_MODEL_URLS[key];
       if (!url || !gltfLoader) return;
-      gltfLoader.load(url, (gltf) => {
-        while (targetGroup.children.length > 0) targetGroup.remove(targetGroup.children[0]);
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const h = Math.max(0.2, box.getSize(new THREE.Vector3()).y);
-        model.scale.setScalar(scaleTarget / h);
-        targetGroup.add(model);
-      }, undefined, () => {});
+      const mount = (gltf) => {
+        while (container.children.length > 0) container.remove(container.children[0]);
+        const cloned = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone)
+          ? THREE.SkeletonUtils.clone(gltf.scene)
+          : gltf.scene.clone(true);
+        const box = new THREE.Box3().setFromObject(cloned);
+        const h = Math.max(0.25, box.getSize(new THREE.Vector3()).y);
+        cloned.scale.setScalar(targetHeight / h);
+        container.add(cloned);
+      };
+      if (loadedGlbTemplates.has(url)) {
+        mount(loadedGlbTemplates.get(url));
+      } else {
+        gltfLoader.load(url, (gltf) => {
+          loadedGlbTemplates.set(url, gltf);
+          mount(gltf);
+        }, undefined, () => {});
+      }
     }
 
-    function createHeroMesh() {
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.9, 6, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+    function buildHeroRig() {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.95, 6, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
       body.position.y = 1.0;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.6), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xea580c, emissiveIntensity: 0.5 }));
-      blade.position.set(0.62, 1.15, 0.45);
-      g.add(body, blade);
-      tryLoadGlb('hero', g, 2.0);
-      return g;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfde2c4 }));
+      head.position.y = 1.9;
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.16, 1.65),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xea580c, emissiveIntensity: 0.45 })
+      );
+      blade.position.set(0.65, 1.15, 0.45);
+      const auraRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.75, 0.95, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+      );
+      auraRing.rotation.x = -Math.PI / 2;
+      auraRing.position.y = 0.05;
+      auraRing.visible = false;
+      auraRing.name = 'auraRing';
+      group.add(body, head, blade, auraRing);
+      attachGlbIfConfigured('hero', group, 2.1);
+      return group;
     }
 
-    function createMobMesh(type) {
-      const g = new THREE.Group();
-      if (type === 'dragon') {
+    function buildEnemyRig(archetype) {
+      const group = new THREE.Group();
+      if (archetype === 'dragon') {
         const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 3.8), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
         hull.position.y = 2.1;
-        const wingL = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 1.8), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.14, 1.9), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
         wingL.position.set(-2.3, 2.7, 0);
         const wingR = wingL.clone(); wingR.position.x = 2.3;
-        g.add(hull, wingL, wingR);
-        tryLoadGlb('dragon', g, 4.2);
-      } else if (type === 'slime') {
-        const s = new THREE.Mesh(new THREE.SphereGeometry(1.05, 12, 10), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 }));
-        s.position.y = 0.9;
-        g.add(s);
-        tryLoadGlb('slime', g, 1.8);
-      } else if (type === 'bat') {
-        const b = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0xa855f7 }));
-        b.position.y = 1.6;
-        g.add(b);
-        tryLoadGlb('bat', g, 1.7);
+        group.add(hull, wingL, wingR);
+        attachGlbIfConfigured('dragon', group, 4.2);
+      } else if (archetype === 'slime') {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 10), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 }));
+        s.position.y = 0.85;
+        group.add(s);
+        attachGlbIfConfigured('slime', group, 1.7);
+      } else if (archetype === 'golem') {
+        const gMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+        gMesh.position.y = 1.15;
+        group.add(gMesh);
+        attachGlbIfConfigured('golem', group, 2.3);
       } else {
-        const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
-        sk.position.y = 0.9;
-        g.add(sk);
-        tryLoadGlb('skeleton', g, 2.0);
+        const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.85, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        sk.position.y = 0.92;
+        group.add(sk);
+        attachGlbIfConfigured('skeleton', group, 2.0);
       }
-      return g;
+      return group;
     }
 
-    function makeDomLabel(text, color = '#fff') {
+    function makeLabel(text, color) {
       const el = document.createElement('div');
-      el.className = 'tag-3d';
+      el.className = 'name-tag';
       el.style.color = color;
       el.textContent = text;
-      document.getElementById('hudOverlay').appendChild(el);
+      document.getElementById('uiLayer').appendChild(el);
       return el;
     }
 
-    function projectPos(x, y, z) {
+    function project3D(x, y, z) {
       const v = new THREE.Vector3(x, y, z).project(camera);
       if (v.z > 1) return null;
-      return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+      return {
+        x: (v.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-v.y * 0.5 + 0.5) * window.innerHeight
+      };
     }
 
-    function spawnNumber(x, y, z, amount, isCrit, isEnemyHit) {
-      if (document.querySelectorAll('.pop-num').length > 26) return;
-      const p = projectPos(x, y, z);
+    function spawnFloat(x, y, z, amount, isCrit, enemyHit) {
+      if (document.querySelectorAll('.dmg-float').length > 24) return;
+      const p = project3D(x, y, z);
       if (!p) return;
       const el = document.createElement('div');
-      el.className = 'pop-num';
-      el.style.left = (p.x + (Math.random() * 32 - 16)) + 'px';
+      el.className = 'dmg-float';
+      el.style.left = (p.x + (Math.random() * 30 - 15)) + 'px';
       el.style.top = p.y + 'px';
       el.style.fontSize = isCrit ? '21px' : '15px';
-      el.style.color = isEnemyHit ? '#f87171' : (isCrit ? '#fde047' : '#e0f2fe');
-      el.textContent = isEnemyHit ? `-${amount}` : `${amount}${isCrit ? '!' : ''}`;
-      document.getElementById('hudOverlay').appendChild(el);
+      el.style.color = enemyHit ? '#f87171' : (isCrit ? '#fde047' : '#e0f2fe');
+      el.textContent = enemyHit ? `-${amount}` : `${amount}${isCrit ? '!' : ''}`;
+      document.getElementById('uiLayer').appendChild(el);
       setTimeout(() => el.remove(), 800);
     }
 
-    // Joystick & Keyboard
-    const joyPad = document.getElementById('joyPad');
-    const joyStick = document.getElementById('joyStick');
-    let activePointer = null;
-    joyPad.addEventListener('pointerdown', e => { activePointer = e.pointerId; joyPad.setPointerCapture(e.pointerId); updateJoy(e); });
-    joyPad.addEventListener('pointermove', e => { if (e.pointerId === activePointer) updateJoy(e); });
-    joyPad.addEventListener('pointerup', e => { if (e.pointerId === activePointer) { activePointer = null; joy = { x: 0, y: 0 }; joyStick.style.transform = 'translate(0,0)'; } });
-    function updateJoy(e) {
-      const r = joyPad.getBoundingClientRect();
+    // Always create local preview/player rig immediately so character is never missing
+    const localHeroMesh = buildHeroRig();
+    localHeroMesh.position.set(localPos.x, 0, localPos.z);
+    scene.add(localHeroMesh);
+    const localHeroLabel = makeLabel('You', '#fde047');
+
+    function enterDungeon() {
+      const name = document.getElementById('nameInput').value.trim() || 'Adventurer';
+      joined = true;
+      localHeroLabel.textContent = name;
+      document.getElementById('joinOverlay').style.display = 'none';
+      socket.emit('player:join', name);
+    }
+
+    function sendChat() {
+      const inp = document.getElementById('chatBox');
+      if (!inp.value.trim()) return;
+      socket.emit('chat:send', inp.value.trim());
+      inp.value = '';
+    }
+
+    // Joystick + Tap-to-Move on Ground + Keyboard (1-6 & WASD)
+    const joyZone = document.getElementById('joyZone');
+    const joyKnob = document.getElementById('joyKnob');
+    let joyPointer = null;
+
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      joyPointer = e.pointerId;
+      joyZone.setPointerCapture(e.pointerId);
+      moveTarget = null;
+      setJoy(e);
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId === joyPointer) setJoy(e);
+    });
+    joyZone.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joyPointer) {
+        joyPointer = null;
+        joy = { x: 0, y: 0 };
+        joyKnob.style.transform = 'translate(0,0)';
+      }
+    });
+
+    function setJoy(e) {
+      const r = joyZone.getBoundingClientRect();
       let dx = e.clientX - (r.left + r.width / 2);
       let dy = e.clientY - (r.top + r.height / 2);
       const maxR = 28;
-      const d = Math.hypot(dx, dy);
-      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      joyStick.style.transform = `translate(${dx}px,${dy}px)`;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
       joy = { x: dx / maxR, y: dy / maxR };
     }
-    window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
-    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+    const raycaster = new THREE.Raycaster();
+    canvas.addEventListener('pointerdown', (e) => {
+      if (joyPointer !== null) return;
+      const ndc = new THREE.Vector2(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(floorMesh);
+      if (hits.length > 0) {
+        moveTarget = {
+          x: Math.max(-21, Math.min(21, hits[0].point.x)),
+          z: Math.max(-29, Math.min(14, hits[0].point.z))
+        };
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      pressedKeys[k] = true;
+      const matched = skills.find(s => s.key === k);
+      if (matched) triggerSkill(matched.id);
+    });
+    window.addEventListener('keyup', (e) => {
+      pressedKeys[e.key.toLowerCase()] = false;
+    });
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    function buildSkillBar(list) {
-      skillsMeta = list;
-      document.getElementById('skillGrid').innerHTML = list.map(sk => `
-        <button class="sk-btn" onclick="cast('${sk.id}')">
+    function renderSkills(list) {
+      skills = list;
+      document.getElementById('skillBar').innerHTML = list.map(sk => `
+        <button class="sk-slot" onclick="event.stopPropagation();triggerSkill('${sk.id}')">
           <div>${sk.icon}</div>
-          <span>${sk.name.split(' ')[0]}</span>
+          <div class="sub">${sk.key}. ${sk.name.split(' ')[0]}</div>
           <div id="cd_${sk.id}" class="sk-cd"></div>
         </button>
       `).join('');
     }
 
-    function cast(id) {
-      const sk = skillsMeta.find(s => s.id === id);
+    function triggerSkill(id) {
+      const sk = skills.find(s => s.id === id);
       if (!sk) return;
       const now = Date.now();
-      if (cdEnds[id] && now < cdEnds[id]) return;
-      cdEnds[id] = now + sk.cdMs;
+      if (cdMap[id] && now < cdMap[id]) return;
+      cdMap[id] = now + sk.cdMs;
+      if (!joined) enterDungeon();
       socket.emit('player:cast', id);
     }
 
     function appendChat(m) {
-      const log = document.getElementById('chatLog');
+      const log = document.getElementById('chatScroll');
       const div = document.createElement('div');
       div.innerHTML = `<b style="color:#38bdf8">${m.sender}:</b> ${m.text}`;
       log.appendChild(div);
       log.scrollTop = log.scrollHeight;
     }
 
-    socket.on('player:init', ({ player, skills, chat }) => {
+    socket.on('player:init', ({ player, skills: skList, chat }) => {
       myId = player.id;
-      pos.x = player.x; pos.z = player.z;
-      document.getElementById('joinScreen').style.display = 'none';
-      buildSkillBar(skills);
-      document.getElementById('chatLog').innerHTML = '';
+      localPos.x = player.x;
+      localPos.z = player.z;
+      localHeroLabel.textContent = player.name;
+      renderSkills(skList);
+      document.getElementById('chatScroll').innerHTML = '';
       chat.forEach(appendChat);
     });
 
     socket.on('chat:msg', appendChat);
 
     socket.on('dungeon:state', (st) => {
-      latestState = st;
+      dungeonSnap = st;
       if (st.boss) {
         const pct = Math.max(0, Math.round((st.boss.hp / st.boss.maxHp) * 100));
-        document.getElementById('bossTitle').textContent = st.boss.alive
+        document.getElementById('bossName').textContent = st.boss.alive
           ? `${st.boss.name} (Lv.${st.boss.lv})`
-          : `${st.boss.name} (Defeated)`;
-        document.getElementById('bossHpTxt').textContent = `${pct}%`;
-        document.getElementById('bossHpFill').style.width = `${pct}%`;
+          : `${st.boss.name} (Cleared)`;
+        document.getElementById('bossPct').textContent = `${pct}%`;
+        document.getElementById('bossBar').style.width = `${pct}%`;
       }
-      document.getElementById('dpsList').innerHTML = st.dpsBoard.length === 0
-        ? '<div style="color:#64748b">Hit enemies to record DPS</div>'
-        : st.dpsBoard.map((r, i) => `<div class="dps-row"><span>${i + 1}. ${r.name}</span><b style="color:#fde047">${r.dps.toLocaleString()}/s</b></div>`).join('');
+      document.getElementById('dpsRows').innerHTML = st.dpsBoard.length === 0
+        ? '<div style="color:#64748b">Hit enemies to parse...</div>'
+        : st.dpsBoard.map((r, idx) => `<div class="dps-item"><span>${idx + 1}. ${r.name}</span><b style="color:#fde047">${r.dps.toLocaleString()}/s</b></div>`).join('');
     });
 
-    socket.on('combat:dmg', ({ x, z, amount, isCrit, isEnemyHit }) => {
-      spawnNumber(x, isEnemyHit ? 2.2 : 3.0, z, amount.toLocaleString(), isCrit, isEnemyHit);
+    socket.on('combat:dmg', ({ x, z, amount, isCrit, enemyHit }) => {
+      spawnFloat(x, enemyHit ? 2.1 : 2.9, z, amount.toLocaleString(), isCrit, enemyHit);
     });
 
     socket.on('combat:vfx', ({ x, z, tx, tz, color }) => {
@@ -384,141 +464,163 @@
       const to = new THREE.Vector3(tx ?? x, 1.4, tz ?? z);
       orb.position.copy(from);
       scene.add(orb);
-      fxShots.push({ mesh: orb, from, to, t: 0 });
+      shots.push({ mesh: orb, from, to, t: 0 });
     });
 
     socket.on('dungeon:aoeStart', (a) => {
-      const disc = new THREE.Mesh(
+      const c = new THREE.Mesh(
         new THREE.CircleGeometry(a.radius, 24),
-        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 })
+        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.34 })
       );
-      disc.rotation.x = -Math.PI / 2;
-      disc.position.set(a.x, 0.05, a.z);
-      scene.add(disc);
-      aoeVisuals.set(a.id, disc);
+      c.rotation.x = -Math.PI / 2;
+      c.position.set(a.x, 0.05, a.z);
+      scene.add(c);
+      aoeCircles.set(a.id, c);
     });
 
     socket.on('dungeon:aoeBlast', ({ id }) => {
-      const d = aoeVisuals.get(id);
-      if (d) { scene.remove(d); aoeVisuals.delete(id); }
+      const c = aoeCircles.get(id);
+      if (c) { scene.remove(c); aoeCircles.delete(id); }
     });
 
-    let prev = performance.now();
-    let sendTimer = 0;
+    let lastFrame = performance.now();
+    let syncTimer = 0;
 
-    function tick(nowP) {
-      requestAnimationFrame(tick);
-      const dt = Math.min(0.08, (nowP - prev) / 1000);
-      prev = nowP;
+    function animate(nowP) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.08, (nowP - lastFrame) / 1000);
+      lastFrame = nowP;
 
-      let mx = joy.x, mz = joy.y;
-      if (keys['w'] || keys['arrowup']) mz -= 1;
-      if (keys['s'] || keys['arrowdown']) mz += 1;
-      if (keys['a'] || keys['arrowleft']) mx -= 1;
-      if (keys['d'] || keys['arrowright']) mx += 1;
+      let vx = joy.x;
+      let vz = joy.y;
+      if (pressedKeys['w'] || pressedKeys['arrowup']) vz -= 1;
+      if (pressedKeys['s'] || pressedKeys['arrowdown']) vz += 1;
+      if (pressedKeys['a'] || pressedKeys['arrowleft']) vx -= 1;
+      if (pressedKeys['d'] || pressedKeys['arrowright']) vx += 1;
 
-      if (Math.abs(mx) > 0.05 || Math.abs(mz) > 0.05) {
-        const len = Math.hypot(mx, mz) || 1;
-        pos.x = Math.max(-21, Math.min(21, pos.x + (mx / len) * 11 * dt));
-        pos.z = Math.max(-30, Math.min(15, pos.z + (mz / len) * 11 * dt));
-        pos.rotY = Math.atan2(mx, mz);
-      }
-
-      sendTimer += dt;
-      if (myId && sendTimer >= 0.1) {
-        sendTimer = 0;
-        socket.emit('player:move', pos);
-      }
-
-      camera.position.x += (pos.x - camera.position.x) * 0.15;
-      camera.position.y = 20;
-      camera.position.z += ((pos.z + 17) - camera.position.z) * 0.15;
-      camera.lookAt(pos.x, 1.0, pos.z - 4);
-
-      // Sync Players
-      const liveP = new Set(latestState.players.map(p => p.id));
-      for (const [id, v] of playerVisuals.entries()) {
-        if (!liveP.has(id)) { scene.remove(v.mesh); v.lbl.remove(); playerVisuals.delete(id); }
-      }
-      for (const p of latestState.players) {
-        let v = playerVisuals.get(p.id);
-        if (!v) {
-          const mesh = createHeroMesh();
-          scene.add(mesh);
-          v = { mesh, lbl: makeDomLabel(p.name, p.id === myId ? '#fde047' : '#38bdf8') };
-          playerVisuals.set(p.id, v);
+      if (Math.hypot(vx, vz) > 0.04) {
+        const len = Math.hypot(vx, vz) || 1;
+        localPos.x = Math.max(-21, Math.min(21, localPos.x + (vx / len) * 11 * dt));
+        localPos.z = Math.max(-29, Math.min(14, localPos.z + (vz / len) * 11 * dt));
+        localPos.rotY = Math.atan2(vx, vz);
+      } else if (moveTarget) {
+        const dx = moveTarget.x - localPos.x;
+        const dz = moveTarget.z - localPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.35) {
+          localPos.x += (dx / dist) * 11 * dt;
+          localPos.z += (dz / dist) * 11 * dt;
+          localPos.rotY = Math.atan2(dx, dz);
+        } else {
+          moveTarget = null;
         }
-        const px = p.id === myId ? pos.x : p.x;
-        const pz = p.id === myId ? pos.z : p.z;
-        v.mesh.position.set(px, 0, pz);
-        v.mesh.rotation.y = p.id === myId ? pos.rotY : p.rotY;
-        v.mesh.visible = p.hp > 0;
-        const scr = projectPos(px, 2.5, pz);
-        if (scr && p.hp > 0) {
-          v.lbl.style.display = 'block';
-          v.lbl.style.left = scr.x + 'px';
-          v.lbl.style.top = scr.y + 'px';
-        } else v.lbl.style.display = 'none';
+      }
+
+      syncTimer += dt;
+      if (joined && syncTimer >= 0.09) {
+        syncTimer = 0;
+        socket.emit('player:move', localPos);
+      }
+
+      // Update local player mesh + label
+      localHeroMesh.position.set(localPos.x, 0, localPos.z);
+      localHeroMesh.rotation.y = localPos.rotY;
+      const myServerSnap = dungeonSnap.players.find(p => p.id === myId);
+      const auraObj = localHeroMesh.getObjectByName('auraRing');
+      if (auraObj) auraObj.visible = Boolean(myServerSnap && myServerSnap.aura);
+
+      const meScr = project3D(localPos.x, 2.5, localPos.z);
+      if (meScr) {
+        localHeroLabel.style.display = 'block';
+        localHeroLabel.style.left = meScr.x + 'px';
+        localHeroLabel.style.top = meScr.y + 'px';
+      } else {
+        localHeroLabel.style.display = 'none';
+      }
+
+      // Sync other connected players
+      const otherIds = new Set(dungeonSnap.players.filter(p => p.id !== myId).map(p => p.id));
+      for (const [id, r] of heroRigs.entries()) {
+        if (!otherIds.has(id)) { scene.remove(r.mesh); r.lbl.remove(); heroRigs.delete(id); }
+      }
+      for (const p of dungeonSnap.players) {
+        if (p.id === myId) continue;
+        let r = heroRigs.get(p.id);
+        if (!r) {
+          const m = buildHeroRig();
+          scene.add(m);
+          r = { mesh: m, lbl: makeLabel(p.name, '#38bdf8') };
+          heroRigs.set(p.id, r);
+        }
+        r.mesh.position.set(p.x, 0, p.z);
+        r.mesh.rotation.y = p.rotY;
+        const sc = project3D(p.x, 2.5, p.z);
+        if (sc) { r.lbl.style.display = 'block'; r.lbl.style.left = sc.x + 'px'; r.lbl.style.top = sc.y + 'px'; }
+        else r.lbl.style.display = 'none';
       }
 
       // Sync Boss
-      if (latestState.boss) {
-        if (!bossVisual) {
-          bossVisual = { mesh: createMobMesh('dragon'), lbl: makeDomLabel(latestState.boss.name, '#fca5a5') };
-          scene.add(bossVisual.mesh);
+      if (dungeonSnap.boss) {
+        if (!bossRig) {
+          bossRig = { mesh: buildEnemyRig('dragon'), lbl: makeLabel(dungeonSnap.boss.name, '#fca5a5') };
+          scene.add(bossRig.mesh);
         }
-        bossVisual.mesh.position.set(latestState.boss.x, 0, latestState.boss.z);
-        bossVisual.mesh.visible = latestState.boss.alive;
-        const scr = projectPos(latestState.boss.x, 4.6, latestState.boss.z);
-        if (scr && latestState.boss.alive) {
-          bossVisual.lbl.style.display = 'block';
-          bossVisual.lbl.style.left = scr.x + 'px';
-          bossVisual.lbl.style.top = scr.y + 'px';
-        } else bossVisual.lbl.style.display = 'none';
+        bossRig.mesh.position.set(dungeonSnap.boss.x, 0, dungeonSnap.boss.z);
+        bossRig.mesh.visible = dungeonSnap.boss.alive;
+        const bSc = project3D(dungeonSnap.boss.x, 4.5, dungeonSnap.boss.z);
+        if (bSc && dungeonSnap.boss.alive) {
+          bossRig.lbl.style.display = 'block';
+          bossRig.lbl.style.left = bSc.x + 'px';
+          bossRig.lbl.style.top = bSc.y + 'px';
+        } else {
+          bossRig.lbl.style.display = 'none';
+        }
       }
 
-      // Sync Dungeon Mobs
-      const aliveIds = new Set(latestState.mobs.filter(m => m.alive).map(m => m.id));
-      for (const [id, v] of mobVisuals.entries()) {
-        if (!aliveIds.has(id)) { scene.remove(v.mesh); v.lbl.remove(); mobVisuals.delete(id); }
+      // Sync Mobs
+      const aliveMobIds = new Set(dungeonSnap.mobs.filter(m => m.alive).map(m => m.id));
+      for (const [id, r] of mobRigs.entries()) {
+        if (!aliveMobIds.has(id)) { scene.remove(r.mesh); r.lbl.remove(); mobRigs.delete(id); }
       }
-      for (const m of latestState.mobs) {
+      for (const m of dungeonSnap.mobs) {
         if (!m.alive) continue;
-        let v = mobVisuals.get(m.id);
-        if (!v) {
-          v = { mesh: createMobMesh(m.modelType), lbl: makeDomLabel(`${m.name} Lv.${m.lv}`, '#fcd34d') };
-          v.mesh.position.set(m.x, 0, m.z);
-          scene.add(v.mesh);
-          mobVisuals.set(m.id, v);
+        let r = mobRigs.get(m.id);
+        if (!r) {
+          r = { mesh: buildEnemyRig(m.archetype), lbl: makeLabel(`${m.name} Lv.${m.lv}`, '#fcd34d') };
+          r.mesh.position.set(m.x, 0, m.z);
+          scene.add(r.mesh);
+          mobRigs.set(m.id, r);
         }
-        const scr = projectPos(m.x, 2.3, m.z);
-        if (scr) {
-          v.lbl.style.display = 'block';
-          v.lbl.style.left = scr.x + 'px';
-          v.lbl.style.top = scr.y + 'px';
-        } else v.lbl.style.display = 'none';
+        const mSc = project3D(m.x, 2.2, m.z);
+        if (mSc) { r.lbl.style.display = 'block'; r.lbl.style.left = mSc.x + 'px'; r.lbl.style.top = mSc.y + 'px'; }
+        else r.lbl.style.display = 'none';
       }
 
-      // Projectiles & Skill Cooldowns
-      for (let i = fxShots.length - 1; i >= 0; i--) {
-        const s = fxShots[i];
+      // Camera follows player
+      camera.position.x += (localPos.x - camera.position.x) * 0.15;
+      camera.position.y = 19;
+      camera.position.z += ((localPos.z + 16.5) - camera.position.z) * 0.15;
+      camera.lookAt(localPos.x, 1.0, localPos.z - 4);
+
+      for (let i = shots.length - 1; i >= 0; i--) {
+        const s = shots[i];
         s.t += dt * 5;
         s.mesh.position.lerpVectors(s.from, s.to, Math.min(1, s.t));
-        if (s.t >= 1) { scene.remove(s.mesh); fxShots.splice(i, 1); }
+        if (s.t >= 1) { scene.remove(s.mesh); shots.splice(i, 1); }
       }
 
       const nowMs = Date.now();
-      for (const sk of skillsMeta) {
+      for (const sk of skills) {
         const el = document.getElementById('cd_' + sk.id);
         if (!el) continue;
-        const rem = (cdEnds[sk.id] || 0) - nowMs;
+        const rem = (cdMap[sk.id] || 0) - nowMs;
         if (rem > 0) { el.style.display = 'flex'; el.textContent = (rem / 1000).toFixed(1); }
         else el.style.display = 'none';
       }
 
       renderer.render(scene, camera);
     }
-    requestAnimationFrame(tick);
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
