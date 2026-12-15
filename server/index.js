@@ -12,96 +12,102 @@ const rootDir = path.join(__dirname, '..');
 
 app.use(express.static(path.join(rootDir, 'public')));
 app.use(express.static(rootDir));
-app.get('/health', (_req, res) => res.json({ status: 'ok', mode: 'single_dungeon_mmo' }));
+
+app.get('/health', (_req, res) => res.json({ status: 'ok', dungeon: 'shattered_sanctum' }));
 app.get('*', (_req, res) => {
-  const p1 = path.join(rootDir, 'public', 'index.html');
-  const p2 = path.join(rootDir, 'index.html');
-  if (fs.existsSync(p1)) return res.sendFile(p1);
-  if (fs.existsSync(p2)) return res.sendFile(p2);
-  return res.status(404).send('index.html missing');
+  const candidates = [
+    path.join(rootDir, 'public', 'index.html'),
+    path.join(rootDir, 'index.html')
+  ];
+  for (const file of candidates) {
+    if (fs.existsSync(file)) return res.sendFile(file);
+  }
+  return res.status(404).send('public/index.html not found');
 });
 
-// WoW + Cabal Hybrid Skill Set (6 slots: 4 active abilities + Cabal Aura Mode + Heal/Guard)
-const SKILL_BAR = [
-  { id: 'sk1', name: 'Crescent Slash', style: 'CABAL', icon: '⚔️', cdMs: 1100, coeff: 1.45, color: 0x38bdf8, range: 7.5 },
-  { id: 'sk2', name: 'Twin Lance Combo', style: 'CABAL', icon: '⚡', cdMs: 2800, coeff: 2.35, hits: 2, color: 0xf97316, range: 8.5 },
-  { id: 'sk3', name: 'Mortal Strike', style: 'WOW', icon: '🩸', cdMs: 5200, coeff: 3.10, aoe: true, color: 0xef4444, range: 9.0 },
-  { id: 'sk4', name: 'Astral Nova', style: 'WOW', icon: '🌌', cdMs: 9000, coeff: 4.40, aoe: true, color: 0xc084fc, range: 11.0 },
-  { id: 'sk5', name: 'Battle Mode Aura', style: 'CABAL', icon: '🔥', cdMs: 14000, buffMs: 7000, color: 0xfacc15, range: 0 },
-  { id: 'sk6', name: 'Renewal Ward', style: 'WOW', icon: '💚', cdMs: 8500, healPct: 0.28, shieldPct: 0.20, color: 0x22c55e, range: 0 }
+// WoW + Cabal Hybrid Skill Bar
+const SKILLS = [
+  { id: 'sk1', key: '1', name: 'Crescent Slash', badge: 'CABAL', icon: '⚔️', cdMs: 1000, coeff: 1.4, color: 0x38bdf8, range: 7.5 },
+  { id: 'sk2', key: '2', name: 'Twin Lance Combo', badge: 'CABAL', icon: '⚡', cdMs: 2600, coeff: 2.25, hits: 2, color: 0xf97316, range: 8.5 },
+  { id: 'sk3', key: '3', name: 'Mortal Strike', badge: 'WOW', icon: '🩸', cdMs: 4800, coeff: 3.0, aoe: true, color: 0xef4444, range: 9.5 },
+  { id: 'sk4', key: '4', name: 'Astral Nova', badge: 'WOW', icon: '🌌', cdMs: 8500, coeff: 4.2, aoe: true, color: 0xc084fc, range: 11.5 },
+  { id: 'sk5', key: '5', name: 'Battle Aura', badge: 'CABAL', icon: '🔥', cdMs: 13000, buffMs: 7500, color: 0xfacc15, range: 0 },
+  { id: 'sk6', key: '6', name: 'Renewal Ward', badge: 'WOW', icon: '💚', cdMs: 8000, healPct: 0.3, shieldPct: 0.22, color: 0x22c55e, range: 0 }
 ];
 
-function createDungeonState() {
+function createDungeon() {
   return {
     name: 'The Shattered Sanctum',
-    stage: 1, // 1 = Mob Pack, 2 = Dungeon Boss
-    mobKills: 0,
     mobs: [
-      { id: 'm1', modelType: 'skeleton', name: 'Crypt Skeleton', lv: 10, x: -7, z: -12, hp: 42000, maxHp: 42000, atk: 260, def: 180, alive: true },
-      { id: 'm2', modelType: 'slime', name: 'Abyss Slime', lv: 10, x: 0, z: -16, hp: 48000, maxHp: 48000, atk: 240, def: 210, alive: true },
-      { id: 'm3', modelType: 'bat', name: 'Ruin Stalker', lv: 11, x: 7, z: -12, hp: 40000, maxHp: 40000, atk: 290, def: 160, alive: true }
+      { id: 'mob_skel', archetype: 'skeleton', name: 'Crypt Skeleton', lv: 12, x: -6.5, z: -9, hp: 36000, maxHp: 36000, atk: 220, def: 140, alive: true },
+      { id: 'mob_slime', archetype: 'slime', name: 'Abyss Slime', lv: 12, x: 0, z: -13, hp: 42000, maxHp: 42000, atk: 200, def: 170, alive: true },
+      { id: 'mob_golem', archetype: 'golem', name: 'Ruin Gargoyle', lv: 14, x: 6.5, z: -9, hp: 48000, maxHp: 48000, atk: 260, def: 200, alive: true }
     ],
     boss: {
-      id: 'boss_main',
-      modelType: 'dragon',
+      id: 'boss_wyrm',
+      archetype: 'dragon',
       name: 'Malakor, Sanctum Wyrm',
-      lv: 15,
+      lv: 18,
       x: 0,
-      z: -24,
-      hp: 420000,
-      maxHp: 420000,
-      atk: 540,
-      def: 360,
+      z: -22,
+      hp: 360000,
+      maxHp: 360000,
+      atk: 460,
+      def: 280,
       alive: true,
-      nextAoeAt: Date.now() + 5000
+      nextAoeAt: Date.now() + 5500
     },
     aoes: [],
-    dpsMap: new Map(), // socketId -> { name, totalDmg, startedAt }
+    dps: new Map(),
     chat: [
-      { sender: 'System', text: 'Entered The Shattered Sanctum! Clear the vanguard mobs or engage Malakor, Sanctum Wyrm.' }
-    ]
+      { sender: 'System', text: 'Welcome to The Shattered Sanctum. Use WASD/Arrows, Joystick, or Tap Ground to move; press 1-6 or tap skills to fight.' }
+    ],
+    resetAt: 0
   };
 }
 
-let dungeon = createDungeonState();
+let dungeon = createDungeon();
 const players = new Map();
 
-function pushDungeonChat(sender, text) {
-  dungeon.chat.push({ sender, text });
-  if (dungeon.chat.length > 35) dungeon.chat.shift();
-  io.emit('chat:msg', { sender, text });
+function broadcastChat(sender, text) {
+  const entry = { sender, text, ts: Date.now() };
+  dungeon.chat.push(entry);
+  if (dungeon.chat.length > 40) dungeon.chat.shift();
+  io.emit('chat:msg', entry);
 }
 
-function getDpsBoard(now) {
-  return Array.from(dungeon.dpsMap.values())
-    .map(entry => {
-      const sec = Math.max(1, (now - entry.startedAt) / 1000);
-      return { name: entry.name, totalDmg: entry.totalDmg, dps: Math.round(entry.totalDmg / sec) };
+function buildDpsList(now) {
+  return Array.from(dungeon.dps.values())
+    .map(d => {
+      const elapsed = Math.max(1, (now - d.startedAt) / 1000);
+      return { name: d.name, totalDmg: d.totalDmg, dps: Math.round(d.totalDmg / elapsed) };
     })
     .sort((a, b) => b.totalDmg - a.totalDmg)
     .slice(0, 6);
 }
 
-// 10Hz Authoritative Dungeon Loop
 setInterval(() => {
   const now = Date.now();
 
-  // Respawn trash mobs if all cleared and boss is still up
-  const aliveMobs = dungeon.mobs.filter(m => m.alive);
-  if (aliveMobs.length === 0 && dungeon.boss.alive) {
+  if (dungeon.mobs.every(m => !m.alive) && dungeon.boss.alive) {
     dungeon.mobs.forEach(m => {
       m.alive = true;
       m.hp = m.maxHp;
     });
   }
 
-  // Boss telegraphed red AoE slam
+  // Boss telegraphed hazard zone (WoW-style dodge mechanic)
   if (dungeon.boss.alive && players.size > 0 && now >= dungeon.boss.nextAoeAt) {
-    dungeon.boss.nextAoeAt = now + 6000;
-    const sampleP = Array.from(players.values())[0];
-    const tx = sampleP ? sampleP.x : 0;
-    const tz = sampleP ? sampleP.z : -18;
-    const aoe = { id: 'aoe_' + now, x: tx, z: tz, radius: 5.5, explodeAt: now + 1800, dmg: dungeon.boss.atk * 2.2 };
+    dungeon.boss.nextAoeAt = now + 6200;
+    const sample = Array.from(players.values())[0];
+    const aoe = {
+      id: 'aoe_' + now,
+      x: sample ? sample.x : 0,
+      z: sample ? sample.z : -16,
+      radius: 5.2,
+      explodeAt: now + 1900,
+      dmg: dungeon.boss.atk * 2.0
+    };
     dungeon.aoes.push(aoe);
     io.emit('dungeon:aoeStart', aoe);
   }
@@ -113,19 +119,19 @@ setInterval(() => {
       for (const p of players.values()) {
         if (p.hp <= 0) continue;
         if (Math.hypot(p.x - a.x, p.z - a.z) <= a.radius) {
-          let hitDmg = Math.max(25, Math.round(a.dmg * (500 / (500 + p.def))));
+          let dmg = Math.max(20, Math.round(a.dmg * (550 / (550 + p.def))));
           if (p.shield > 0) {
-            const abs = Math.min(p.shield, hitDmg);
+            const abs = Math.min(p.shield, dmg);
             p.shield -= abs;
-            hitDmg -= abs;
+            dmg -= abs;
           }
-          p.hp = Math.max(0, p.hp - hitDmg);
-          io.emit('combat:dmg', { x: p.x, z: p.z, amount: hitDmg, isCrit: false, isEnemyHit: true });
+          p.hp = Math.max(0, p.hp - dmg);
+          io.emit('combat:dmg', { x: p.x, z: p.z, amount: dmg, isCrit: false, enemyHit: true });
           if (p.hp <= 0) {
             setTimeout(() => {
               const cur = players.get(p.id);
-              if (cur) { cur.hp = cur.maxHp; cur.x = 0; cur.z = 8; }
-            }, 3000);
+              if (cur) { cur.hp = cur.maxHp; cur.x = 0; cur.z = 7; }
+            }, 2500);
           }
         }
       }
@@ -133,10 +139,9 @@ setInterval(() => {
     }
   }
 
-  // If boss is slain, reset after 10s so players can keep testing
   if (!dungeon.boss.alive && dungeon.resetAt && now >= dungeon.resetAt) {
-    dungeon = createDungeonState();
-    pushDungeonChat('System', 'The Shattered Sanctum reset! New monsters and Malakor await.');
+    dungeon = createDungeon();
+    broadcastChat('System', 'The Shattered Sanctum has reset for another run.');
   }
 
   io.emit('dungeon:state', {
@@ -144,37 +149,55 @@ setInterval(() => {
     mobs: dungeon.mobs,
     boss: dungeon.boss,
     players: Array.from(players.values()).map(p => ({
-      id: p.id, name: p.name, x: p.x, z: p.z, rotY: p.rotY, hp: p.hp, maxHp: p.maxHp, aura: now < (p.auraUntil || 0)
+      id: p.id,
+      name: p.name,
+      x: p.x,
+      z: p.z,
+      rotY: p.rotY,
+      hp: p.hp,
+      maxHp: p.maxHp,
+      aura: now < (p.auraUntil || 0)
     })),
-    dpsBoard: getDpsBoard(now)
+    dpsBoard: buildDpsList(now)
   });
 }, 100);
 
 io.on('connection', (socket) => {
   socket.on('player:join', (rawName) => {
     const name = String(rawName || 'Adventurer').trim().slice(0, 14) || 'Adventurer';
-    const player = {
-      id: socket.id, name, x: (Math.random() * 4 - 2), z: 6, rotY: Math.PI,
-      atk: 1450, def: 420, critChance: 0.32, critMult: 1.85,
-      hp: 6500, maxHp: 6500, shield: 0, auraUntil: 0, cds: {}
+    const p = {
+      id: socket.id,
+      name,
+      x: (Math.random() * 4 - 2),
+      z: 7,
+      rotY: Math.PI,
+      atk: 1550,
+      def: 420,
+      critChance: 0.34,
+      critMult: 1.85,
+      hp: 7000,
+      maxHp: 7000,
+      shield: 0,
+      auraUntil: 0,
+      cds: {}
     };
-    players.set(socket.id, player);
-    socket.emit('player:init', { player, skills: SKILL_BAR, chat: dungeon.chat });
-    pushDungeonChat('System', `${name} joined The Shattered Sanctum.`);
+    players.set(socket.id, p);
+    socket.emit('player:init', { player: p, skills: SKILLS, chat: dungeon.chat });
+    broadcastChat('System', `${name} entered The Shattered Sanctum.`);
   });
 
   socket.on('player:move', ({ x, z, rotY }) => {
     const p = players.get(socket.id);
     if (!p || p.hp <= 0) return;
-    p.x = Math.max(-22, Math.min(22, Number(x) || 0));
-    p.z = Math.max(-32, Math.min(16, Number(z) || 0));
+    p.x = Math.max(-21, Math.min(21, Number(x) || 0));
+    p.z = Math.max(-29, Math.min(14, Number(z) || 0));
     p.rotY = Number(rotY) || 0;
   });
 
   socket.on('player:cast', (skillId) => {
     const p = players.get(socket.id);
     if (!p || p.hp <= 0) return;
-    const sk = SKILL_BAR.find(s => s.id === skillId);
+    const sk = SKILLS.find(s => s.id === skillId);
     if (!sk) return;
     const now = Date.now();
     if (p.cds[sk.id] && now < p.cds[sk.id]) return;
@@ -192,67 +215,67 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // Gather targets in range (boss + alive mobs)
-    const candidates = [];
-    if (dungeon.boss.alive) candidates.push({ kind: 'boss', ref: dungeon.boss, d: Math.hypot(dungeon.boss.x - p.x, dungeon.boss.z - p.z) });
-    for (const m of dungeon.mobs) {
-      if (m.alive) candidates.push({ kind: 'mob', ref: m, d: Math.hypot(m.x - p.x, m.z - p.z) });
+    const targetsPool = [];
+    if (dungeon.boss.alive) {
+      targetsPool.push({ kind: 'boss', ref: dungeon.boss, d: Math.hypot(dungeon.boss.x - p.x, dungeon.boss.z - p.z) });
     }
-    candidates.sort((a, b) => a.d - b.d);
+    for (const m of dungeon.mobs) {
+      if (m.alive) {
+        targetsPool.push({ kind: 'mob', ref: m, d: Math.hypot(m.x - p.x, m.z - p.z) });
+      }
+    }
+    targetsPool.sort((a, b) => a.d - b.d);
 
-    const inRange = candidates.filter(c => c.d <= sk.range + 4.5);
-    const targets = sk.aoe ? inRange : inRange.slice(0, 1);
-    if (targets.length === 0) return;
+    const reachable = targetsPool.filter(t => t.d <= sk.range + 5.0);
+    const chosen = sk.aoe ? reachable : reachable.slice(0, 1);
+    if (chosen.length === 0) return;
 
     const auraMult = now < (p.auraUntil || 0) ? 1.35 : 1.0;
-    const hitCount = sk.hits || 1;
-    let totalCastDmg = 0;
+    const hits = sk.hits || 1;
+    let castTotal = 0;
 
-    for (const t of targets) {
-      for (let h = 0; h < hitCount; h++) {
+    for (const t of chosen) {
+      for (let i = 0; i < hits; i++) {
         if (t.ref.hp <= 0) break;
         const isCrit = Math.random() < p.critChance;
-        const armorMod = 700 / (700 + Math.max(0, t.ref.def - 260));
-        const dmg = Math.max(1, Math.round(p.atk * sk.coeff * auraMult * armorMod * (isCrit ? p.critMult : 1.0)));
+        const defMod = 650 / (650 + Math.max(0, t.ref.def - 240));
+        const dmg = Math.max(1, Math.round(p.atk * sk.coeff * auraMult * defMod * (isCrit ? p.critMult : 1.0)));
         t.ref.hp = Math.max(0, t.ref.hp - dmg);
-        totalCastDmg += dmg;
+        castTotal += dmg;
 
-        io.emit('combat:dmg', {
-          x: t.ref.x, z: t.ref.z, amount: dmg, isCrit, isEnemyHit: false
-        });
+        io.emit('combat:dmg', { x: t.ref.x, z: t.ref.z, amount: dmg, isCrit, enemyHit: false });
 
         if (t.ref.hp <= 0 && t.kind === 'mob') {
           t.ref.alive = false;
-          dungeon.mobKills += 1;
         } else if (t.ref.hp <= 0 && t.kind === 'boss' && t.ref.alive) {
           t.ref.alive = false;
           dungeon.resetAt = now + 10000;
-          pushDungeonChat('System', `🏆 ${t.ref.name} defeated by ${p.name}! Dungeon resets in 10s.`);
+          broadcastChat('System', `🏆 ${t.ref.name} defeated by ${p.name}! Resetting in 10s.`);
         }
       }
       io.emit('combat:vfx', { type: 'strike', x: p.x, z: p.z, tx: t.ref.x, tz: t.ref.z, color: sk.color, label: sk.name });
     }
 
-    if (totalCastDmg > 0) {
-      const rec = dungeon.dpsMap.get(p.id) || { name: p.name, totalDmg: 0, startedAt: now };
-      rec.totalDmg += totalCastDmg;
-      dungeon.dpsMap.set(p.id, rec);
+    if (castTotal > 0) {
+      const curDps = dungeon.dps.get(p.id) || { name: p.name, totalDmg: 0, startedAt: now };
+      curDps.totalDmg += castTotal;
+      dungeon.dps.set(p.id, curDps);
     }
   });
 
-  socket.on('chat:send', (rawText) => {
+  socket.on('chat:send', (msg) => {
     const p = players.get(socket.id);
     if (!p) return;
-    const text = String(rawText || '').trim().slice(0, 140);
-    if (text) pushDungeonChat(p.name, text);
+    const clean = String(msg || '').trim().slice(0, 140);
+    if (clean) broadcastChat(p.name, clean);
   });
 
   socket.on('disconnect', () => {
     players.delete(socket.id);
-    dungeon.dpsMap.delete(socket.id);
+    dungeon.dps.delete(socket.id);
   });
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`1-Dungeon WoW x Cabal MMORPG running on port ${PORT}`);
+  console.log(`1-Dungeon WoW x Cabal MMORPG Server listening on port ${PORT}`);
 });
