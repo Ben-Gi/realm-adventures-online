@@ -3,423 +3,351 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>The Shattered Sanctum — WoW × Cabal 3D Dungeon</title>
+  <title>Sanctum 3D — Dungeon & 1v1 PvP</title>
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #080c14; color: #f8fafc; }
-    #view3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
-    #uiLayer { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #090d16; color: #f8fafc; }
+    #c3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 
-    #joinOverlay {
-      position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 20, 0.9);
-      display: flex; align-items: center; justify-content: center; padding: 20px;
+    #modeMenu {
+      position: fixed; inset: 0; z-index: 40; background: rgba(9, 13, 22, 0.86);
+      display: flex; align-items: center; justify-content: center; padding: 18px;
     }
-    .join-panel {
-      width: 100%; max-width: 350px; background: #111827; border: 1.5px solid #38bdf8;
+    .menu-box {
+      width: 100%; max-width: 360px; background: #131c31; border: 1.5px solid #38bdf8;
       border-radius: 16px; padding: 20px; text-align: center;
     }
-    .join-panel input {
-      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155;
-      background: #090e1a; color: #fff; font-size: 15px; margin: 12px 0 8px; outline: none;
+    .menu-box input {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155;
+      background: #0b101d; color: #fff; font-size: 14px; margin: 10px 0 10px; outline: none;
     }
-    .conn-note { font-size: 11px; color: #94a3b8; margin-bottom: 12px; min-height: 16px; }
-    .join-panel button {
-      width: 100%; padding: 12px; border-radius: 10px; border: none;
-      background: linear-gradient(90deg, #0284c7, #6366f1); color: #fff; font-weight: 800; font-size: 15px; cursor: pointer;
+    .cls-pick {
+      width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid #334155;
+      background: #0b101d; color: #e2e8f0; font-size: 13px; margin-bottom: 12px; outline: none;
+    }
+    .mode-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choice-btn {
+      padding: 14px 10px; border-radius: 12px; border: none; color: #fff;
+      font-weight: 800; font-size: 14px; cursor: pointer;
+    }
+    .btn-dungeon { background: linear-gradient(135deg, #0284c7, #2563eb); }
+    .btn-pvp { background: linear-gradient(135deg, #dc2626, #ea580c); }
+
+    .top-bar {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 12;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .room-pill {
+      background: rgba(11, 16, 29, 0.84); border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 999px; padding: 6px 12px; font-size: 11.5px; font-weight: 800; pointer-events: none;
+    }
+    .mode-switch-btn {
+      pointer-events: auto; background: #1e293b; border: 1px solid #38bdf8;
+      color: #fde047; border-radius: 999px; padding: 6px 12px; font-size: 11px; font-weight: 800; cursor: pointer;
     }
 
-    .boss-hud {
-      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-      width: min(64vw, 330px); z-index: 10; pointer-events: none;
+    .boss-wrap {
+      position: fixed; top: 46px; left: 50%; transform: translateX(-50%);
+      width: min(64vw, 320px); z-index: 10; pointer-events: none;
     }
-    .boss-track { height: 12px; background: rgba(15,23,42,0.88); border: 1px solid #f59e0b; border-radius: 999px; overflow: hidden; margin-top: 3px; }
+    .boss-bg { height: 11px; background: rgba(15,23,42,0.85); border: 1px solid #f59e0b; border-radius: 999px; overflow: hidden; margin-top: 2px; }
     .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f59e0b); transition: width 0.14s linear; }
 
-    .dps-hud {
-      position: fixed; top: 56px; left: 10px; width: 162px; z-index: 10;
-      background: rgba(11, 16, 29, 0.8); border: 1px solid rgba(148, 163, 184, 0.28);
+    .dps-box {
+      position: fixed; top: 88px; left: 10px; width: 158px; z-index: 10;
+      background: rgba(11, 16, 29, 0.78); border: 1px solid rgba(148,163,184,0.25);
       border-radius: 10px; padding: 7px 9px; font-size: 11px; pointer-events: none;
     }
-    .dps-item { display: flex; justify-content: space-between; margin-top: 3px; }
+    .dps-line { display: flex; justify-content: space-between; margin-top: 3px; }
 
-    .joy-zone {
-      position: fixed; left: 16px; bottom: 116px; width: 92px; height: 92px;
+    .joy-base {
+      position: fixed; left: 16px; bottom: 24px; width: 96px; height: 96px;
       border-radius: 50%; background: rgba(255,255,255,0.08); border: 1.5px solid rgba(56,189,248,0.5);
       z-index: 15; touch-action: none; pointer-events: auto;
     }
-    .joy-knob {
-      position: absolute; left: 28px; top: 28px; width: 36px; height: 36px;
+    .joy-thumb {
+      position: absolute; left: 30px; top: 30px; width: 36px; height: 36px;
       border-radius: 50%; background: radial-gradient(circle, #38bdf8, #2563eb); pointer-events: none;
     }
 
     .skill-bar {
-      position: fixed; right: 12px; bottom: 114px; z-index: 15;
+      position: fixed; right: 12px; bottom: 20px; z-index: 15;
       display: grid; grid-template-columns: repeat(3, 54px); gap: 7px; pointer-events: auto;
     }
-    .sk-slot {
+    .sk-btn {
       width: 54px; height: 54px; border-radius: 14px;
       background: rgba(15, 23, 42, 0.9); border: 1.5px solid #38bdf8;
       color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
       font-size: 18px; cursor: pointer; position: relative;
     }
-    .sk-slot .sub { font-size: 8px; color: #cbd5e1; margin-top: 1px; }
+    .sk-btn .lbl { font-size: 8px; color: #cbd5e1; margin-top: 1px; }
     .sk-cd {
-      position: absolute; inset: 0; border-radius: 13px; background: rgba(0,0,0,0.74);
+      position: absolute; inset: 0; border-radius: 13px; background: rgba(0,0,0,0.75);
       color: #fde047; font-size: 12px; font-weight: 800; display: none; align-items: center; justify-content: center;
     }
 
-    .chat-dock {
-      position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 16;
-      background: rgba(11, 16, 29, 0.86); border: 1px solid rgba(148,163,184,0.25);
-      border-radius: 10px; padding: 5px 8px; pointer-events: auto;
-    }
-    .chat-scroll { max-height: 46px; overflow-y: auto; font-size: 11px; line-height: 1.35; margin-bottom: 4px; }
-    .chat-form { display: flex; gap: 6px; }
-    .chat-form input { flex: 1; background: rgba(255,255,255,0.08); border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; color: #fff; font-size: 12px; outline: none; }
-    .chat-form button { background: #0284c7; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 700; font-size: 11px; cursor: pointer; }
-
-    .name-tag { position: absolute; transform: translate(-50%, -100%); font-size: 10px; font-weight: 800; text-shadow: 0 1px 3px #000; white-space: nowrap; }
-    .dmg-float {
+    .tag-lbl { position: absolute; transform: translate(-50%, -100%); font-size: 10px; font-weight: 800; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+    .pop-dmg {
       position: absolute; transform: translate(-50%, -50%); font-weight: 900;
       text-shadow: 0 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
-      animation: dmgRise 0.8s ease-out forwards;
+      animation: popUp 0.8s ease-out forwards;
     }
-    @keyframes dmgRise {
+    @keyframes popUp {
       0% { opacity: 1; transform: translate(-50%, -20%) scale(0.8); }
       100% { opacity: 0; transform: translate(-50%, -140%) scale(1.05); }
     }
   </style>
 </head>
 <body>
-  <canvas id="view3d"></canvas>
-  <div id="uiLayer"></div>
+  <canvas id="c3d"></canvas>
+  <div id="hud"></div>
 
-  <div id="joinOverlay">
-    <div class="join-panel">
-      <h3 style="margin:0;color:#38bdf8">THE SHATTERED SANCTUM</h3>
-      <div style="font-size:12px;color:#94a3b8;margin-top:4px">1-Dungeon 3D MMORPG · WoW × Cabal Combat</div>
-      <input id="nameInput" placeholder="Character name..." maxlength="14" />
-      <div id="connNote" class="conn-note">Connecting to dungeon server...</div>
-      <button id="enterBtn" type="button" onclick="enterDungeon()">ENTER DUNGEON</button>
+  <div id="modeMenu">
+    <div class="menu-box">
+      <h3 style="margin:0;color:#38bdf8">SELECT GAME MODE</h3>
+      <div style="font-size:12px;color:#94a3b8;margin-top:4px">Dungeon Rooms · 1v1 PvP · WoW × Cabal Skills</div>
+      <input id="playerNameInput" placeholder="Your character name..." maxlength="14" />
+      <select id="adventurerModelSelect" class="cls-pick" onchange="setHeroModelKey(this.value)">
+        <option value="knight">Knight (Knight.glb)</option>
+        <option value="barbarian">Barbarian (Barbarian.glb)</option>
+        <option value="mage">Mage (Mage.glb)</option>
+        <option value="ranger">Ranger (Ranger.glb)</option>
+      </select>
+      <div class="mode-choices">
+        <button type="button" class="choice-btn btn-dungeon" onclick="chooseMode('dungeon')">🏰 DUNGEON</button>
+        <button type="button" class="choice-btn btn-pvp" onclick="chooseMode('pvp_1v1')">⚔️ PVP 1V1</button>
+      </div>
     </div>
   </div>
 
-  <div class="boss-hud">
+  <div class="top-bar">
+    <div id="roomHud" class="room-pill">Mode: Dungeon · Entry Hall</div>
+    <button type="button" class="mode-switch-btn" onclick="openMenu()">☰ Mode Menu</button>
+  </div>
+
+  <div class="boss-wrap">
     <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;text-shadow:0 1px 3px #000">
-      <span id="bossName">Malakor, Sanctum Wyrm (Lv.18)</span>
-      <span id="bossPct">100%</span>
+      <span id="targetTitle">Arch-Lich Malakor (Lv.16)</span>
+      <span id="targetPct">100%</span>
     </div>
-    <div class="boss-track"><div id="bossBar" class="boss-fill"></div></div>
+    <div class="boss-bg"><div id="targetFill" class="boss-fill"></div></div>
   </div>
 
-  <div class="dps-hud">
+  <div class="dps-box">
     <div style="font-weight:800;color:#38bdf8;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:3px">LIVE DPS METER</div>
-    <div id="dpsRows">Attack mobs or boss to parse...</div>
+    <div id="dpsRows">Fight in Dungeon to parse...</div>
   </div>
 
-  <div id="joyZone" class="joy-zone"><div id="joyKnob" class="joy-knob"></div></div>
+  <div id="joyBase" class="joy-base"><div id="joyThumb" class="joy-thumb"></div></div>
   <div id="skillBar" class="skill-bar"></div>
 
-  <div class="chat-dock">
-    <div id="chatScroll" class="chat-scroll"></div>
-    <div class="chat-form">
-      <input id="chatBox" placeholder="Chat in dungeon..." maxlength="140" onkeydown="if(event.key==='Enter')sendChat()" />
-      <button type="button" onclick="sendChat()">Send</button>
-    </div>
-  </div>
-
   <script>
-    const GLB_MODEL_URLS = {
-      hero: null,
-      dragon: null,
-      skeleton: null,
-      slime: null,
-      golem: null
+    const MODEL_ASSETS = {
+      barbarian: '/models/Barbarian.glb',
+      knight: '/models/Knight.glb',
+      mage: '/models/Mage.glb',
+      ranger: '/models/Ranger.glb',
+      anim_movement: '/models/Rig_Medium_MovementBasic.glb',
+      anim_general: '/models/Rig_Medium_General.glb'
     };
 
-    const FALLBACK_SKILLS = [
-      { id: 'sk1', key: '1', name: 'Crescent Slash', icon: '⚔️', cdMs: 1000, color: 0x38bdf8 },
-      { id: 'sk2', key: '2', name: 'Twin Lance Combo', icon: '⚡', cdMs: 2600, color: 0xf97316 },
-      { id: 'sk3', key: '3', name: 'Mortal Strike', icon: '🩸', cdMs: 4800, color: 0xef4444 },
-      { id: 'sk4', key: '4', name: 'Astral Nova', icon: '🌌', cdMs: 8500, color: 0xc084fc },
-      { id: 'sk5', key: '5', name: 'Battle Aura', icon: '🔥', cdMs: 13000, color: 0xfacc15 },
-      { id: 'sk6', key: '6', name: 'Renewal Ward', icon: '💚', cdMs: 8000, color: 0x22c55e }
+    const DEFAULT_SKILLS = [
+      { id: 's1', key: '1', name: 'Crescent Slash', icon: '⚔️', cdMs: 950, color: 0x38bdf8 },
+      { id: 's2', key: '2', name: 'Twin Combo', icon: '⚡', cdMs: 2400, color: 0xf97316 },
+      { id: 's3', key: '3', name: 'Mortal Cleave', icon: '🩸', cdMs: 4500, color: 0xef4444 },
+      { id: 's4', key: '4', name: 'Frost Nova', icon: '❄️', cdMs: 7500, color: 0x67e8f9 },
+      { id: 's5', key: '5', name: 'Battle Aura', icon: '🔥', cdMs: 12000, color: 0xfacc15 },
+      { id: 's6', key: '6', name: 'Healing Ward', icon: '💚', cdMs: 7500, color: 0x22c55e }
     ];
 
     const socket = typeof io === 'function' ? io({ reconnectionAttempts: 10, timeout: 10000 }) : null;
     const gltfLoader = (typeof THREE !== 'undefined' && THREE.GLTFLoader) ? new THREE.GLTFLoader() : null;
-    const loadedGlbTemplates = new Map();
+    const glbTemplateCache = new Map();
+    const animClipCache = new Map();
 
-    let joined = false;
-    let heroName = 'Adventurer';
+    let selectedHeroKey = 'knight';
+    let currentMode = 'dungeon';
+    let playerName = 'Adventurer';
     let myId = null;
-    let skills = FALLBACK_SKILLS.slice();
-    let cdMap = {};
-    let localPos = { x: 0, z: 7, rotY: Math.PI };
-    let moveTarget = null;
+    let skills = DEFAULT_SKILLS.slice();
+    let cdEnds = {};
+    let pos = { x: 0, z: 11, rotY: Math.PI };
+    let moveGoal = null;
     let joy = { x: 0, y: 0 };
-    let pressedKeys = {};
-    let dungeonSnap = { mobs: [], boss: null, players: [], dpsBoard: [] };
+    let keysDown = {};
+    let worldSnap = { rooms: [], dungeon: null, players: [], duelBots: [], dpsBoard: [] };
 
-    function setConnNote(msg, isErr = false) {
-      const el = document.getElementById('connNote');
-      if (!el) return;
-      el.textContent = msg;
-      el.style.color = isErr ? '#f87171' : '#94a3b8';
-    }
-
-    function appendChat(m) {
-      const log = document.getElementById('chatScroll');
-      if (!log) return;
-      const div = document.createElement('div');
-      div.innerHTML = `<b style="color:#38bdf8">${m.sender}:</b> ${m.text}`;
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
-    }
-
-    function renderSkills(list) {
-      skills = (Array.isArray(list) && list.length > 0) ? list : FALLBACK_SKILLS.slice();
-      const bar = document.getElementById('skillBar');
-      if (!bar) return;
-      bar.innerHTML = skills.map(sk => `
-        <button class="sk-slot" type="button" onclick="event.stopPropagation();triggerSkill('${sk.id}')">
-          <div>${sk.icon}</div>
-          <div class="sub">${sk.key}. ${String(sk.name || '').split(' ')[0]}</div>
-          <div id="cd_${sk.id}" class="sk-cd"></div>
-        </button>
-      `).join('');
-    }
-
-    // Always render skill bar right away so buttons work even before server reply
-    renderSkills(FALLBACK_SKILLS);
-
-    function enterDungeon() {
-      const inp = document.getElementById('nameInput');
-      heroName = (inp && inp.value.trim()) ? inp.value.trim().slice(0, 14) : 'Adventurer';
-      joined = true;
-
-      const overlay = document.getElementById('joinOverlay');
-      if (overlay) overlay.style.display = 'none';
-
-      if (typeof localHeroLabel !== 'undefined' && localHeroLabel) {
-        localHeroLabel.textContent = heroName;
-      }
-
-      if (socket) {
-        if (socket.connected) {
-          socket.emit('player:join', heroName);
-        } else {
-          setConnNote('Waking server... reconnecting automatically.');
-          socket.connect();
-        }
-      }
-      appendChat({ sender: 'System', text: `Entered The Shattered Sanctum as ${heroName}. Move with WASD/Arrows, Joystick, or Tap Ground.` });
-    }
-
-    function sendChat() {
-      const inp = document.getElementById('chatBox');
-      if (!inp) return;
-      const text = inp.value.trim();
-      if (!text) return;
-      if (socket && socket.connected) {
-        socket.emit('chat:send', text);
-      } else {
-        appendChat({ sender: heroName, text });
-      }
-      inp.value = '';
-    }
-
-    if (socket) {
-      socket.on('connect', () => {
-        setConnNote('Connected to dungeon server.');
-        if (joined) socket.emit('player:join', heroName);
-      });
-      socket.on('connect_error', () => {
-        setConnNote('Server starting up or offline — you can still enter & test locally.', true);
-      });
-      socket.on('player:init', ({ player, skills: skList, chat }) => {
-        myId = player.id;
-        localPos.x = player.x;
-        localPos.z = player.z;
-        if (typeof localHeroLabel !== 'undefined' && localHeroLabel) {
-          localHeroLabel.textContent = player.name;
-        }
-        renderSkills(skList);
-        const log = document.getElementById('chatScroll');
-        if (log) log.innerHTML = '';
-        (chat || []).forEach(appendChat);
-      });
-      socket.on('chat:msg', appendChat);
-      socket.on('dungeon:state', (st) => {
-        dungeonSnap = st;
-        if (st.boss) {
-          const pct = Math.max(0, Math.round((st.boss.hp / st.boss.maxHp) * 100));
-          document.getElementById('bossName').textContent = st.boss.alive
-            ? `${st.boss.name} (Lv.${st.boss.lv})`
-            : `${st.boss.name} (Cleared)`;
-          document.getElementById('bossPct').textContent = `${pct}%`;
-          document.getElementById('bossBar').style.width = `${pct}%`;
-        }
-        document.getElementById('dpsRows').innerHTML = (!st.dpsBoard || st.dpsBoard.length === 0)
-          ? '<div style="color:#64748b">Hit enemies to parse...</div>'
-          : st.dpsBoard.map((r, idx) => `<div class="dps-item"><span>${idx + 1}. ${r.name}</span><b style="color:#fde047">${r.dps.toLocaleString()}/s</b></div>`).join('');
-      });
-      socket.on('combat:dmg', ({ x, z, amount, isCrit, enemyHit }) => {
-        spawnFloat(x, enemyHit ? 2.1 : 2.9, z, amount.toLocaleString(), isCrit, enemyHit);
-      });
-      socket.on('combat:vfx', ({ x, z, tx, tz, color }) => {
-        spawnShot(x, z, tx ?? x, tz ?? z, color);
-      });
-      socket.on('dungeon:aoeStart', (a) => {
-        if (typeof scene === 'undefined') return;
-        const c = new THREE.Mesh(
-          new THREE.CircleGeometry(a.radius, 24),
-          new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.34 })
-        );
-        c.rotation.x = -Math.PI / 2;
-        c.position.set(a.x, 0.05, a.z);
-        scene.add(c);
-        aoeCircles.set(a.id, c);
-      });
-      socket.on('dungeon:aoeBlast', ({ id }) => {
-        const c = aoeCircles.get(id);
-        if (c && typeof scene !== 'undefined') { scene.remove(c); aoeCircles.delete(id); }
-      });
-    }
-
-    // Three.js Scene Setup
-    const canvas = document.getElementById('view3d');
+    const canvas = document.getElementById('c3d');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputEncoding = THREE.sRGBEncoding;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1120);
-    scene.fog = new THREE.FogExp2(0x0b1120, 0.017);
+    scene.background = new THREE.Color(0x0c111d);
+    scene.fog = new THREE.FogExp2(0x0c111d, 0.015);
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 140);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 150);
     scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.0));
     const dirLight = new THREE.DirectionalLight(0x93c5fd, 0.95);
-    dirLight.position.set(15, 28, 16);
+    dirLight.position.set(16, 30, 18);
     scene.add(dirLight);
 
-    const floorMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(52, 56),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
-    );
-    floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.position.set(0, 0, -8);
-    scene.add(floorMesh);
+    const dungeonWorldGroup = new THREE.Group();
+    scene.add(dungeonWorldGroup);
 
-    const gridFloor = new THREE.GridHelper(48, 24, 0x334155, 0x1e293b);
-    gridFloor.position.set(0, 0.02, -8);
-    scene.add(gridFloor);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x283548, roughness: 0.85 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
 
-    const colGeo = new THREE.CylinderGeometry(0.75, 0.9, 5, 8);
-    const colMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
-    [[-15, -22], [15, -22], [-15, -8], [15, -8], [-15, 8], [15, 8]].forEach(([x, z]) => {
-      const c = new THREE.Mesh(colGeo, colMat);
-      c.position.set(x, 2.5, z);
-      scene.add(c);
-    });
+    const floorPlane = new THREE.Mesh(new THREE.PlaneGeometry(34, 66), floorMat);
+    floorPlane.rotation.x = -Math.PI / 2;
+    floorPlane.position.set(0, 0, -12);
+    dungeonWorldGroup.add(floorPlane);
 
-    const heroRigs = new Map();
-    const mobRigs = new Map();
-    const aoeCircles = new Map();
-    const shots = [];
-    let bossRig = null;
+    const gridLine = new THREE.GridHelper(32, 16, 0x3b4d66, 0x1e293b);
+    gridLine.position.set(0, 0.02, -12);
+    dungeonWorldGroup.add(gridLine);
 
-    function attachGlbIfConfigured(key, container, targetHeight) {
-      const url = GLB_MODEL_URLS[key];
-      if (!url || !gltfLoader) return;
-      const mount = (gltf) => {
-        while (container.children.length > 0) container.remove(container.children[0]);
-        const skelClone = (typeof THREE.SkeletonUtils !== 'undefined' && THREE.SkeletonUtils.clone)
-          ? THREE.SkeletonUtils.clone(gltf.scene)
-          : gltf.scene.clone(true);
-        const box = new THREE.Box3().setFromObject(skelClone);
-        const h = Math.max(0.25, box.getSize(new THREE.Vector3()).y);
-        skelClone.scale.setScalar(targetHeight / h);
-        container.add(skelClone);
-      };
-      if (loadedGlbTemplates.has(url)) {
-        mount(loadedGlbTemplates.get(url));
-      } else {
-        gltfLoader.load(url, (gltf) => {
-          loadedGlbTemplates.set(url, gltf);
-          mount(gltf);
-        }, undefined, () => {});
-      }
+    function addWallSegment(x, z, w, d, h = 3.2) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+      mesh.position.set(x, h / 2, z);
+      dungeonWorldGroup.add(mesh);
     }
 
-    function buildHeroRig() {
-      const group = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 1.35, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-      body.position.y = 0.85;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfde2c4 }));
-      head.position.y = 1.82;
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.16, 1.65),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xea580c, emissiveIntensity: 0.45 })
+    addWallSegment(-13, -12, 1.2, 62, 3.4);
+    addWallSegment(13, -12, 1.2, 62, 3.4);
+    addWallSegment(0, 19, 27.2, 1.2, 3.4);
+    addWallSegment(0, -43, 27.2, 1.2, 3.4);
+    addWallSegment(-8.5, 4, 9.0, 1.0, 3.0);
+    addWallSegment(8.5, 4, 9.0, 1.0, 3.0);
+    addWallSegment(-8.5, -10, 9.0, 1.0, 3.0);
+    addWallSegment(8.5, -10, 9.0, 1.0, 3.0);
+    addWallSegment(-9.0, -24, 8.0, 1.0, 3.2);
+    addWallSegment(9.0, -24, 8.0, 1.0, 3.2);
+
+    const propGeo = new THREE.BoxGeometry(1.1, 1.0, 1.1);
+    [[-10, 12], [10, 12], [-10, -3], [10, -17], [-10, -36], [10, -36]].forEach(([px, pz]) => {
+      const box = new THREE.Mesh(propGeo, trimMat);
+      box.position.set(px, 0.5, pz);
+      dungeonWorldGroup.add(box);
+    });
+
+    const remoteHeroMap = new Map();
+    const mobMap = new Map();
+    const aoeMap = new Map();
+    const fxList = [];
+    const mixers = [];
+    let bossObj = null;
+    let rivalBotObj = null;
+
+    function loadClipSet(clipKey, cb) {
+      const url = MODEL_ASSETS[clipKey];
+      if (!url || !gltfLoader) return;
+      if (animClipCache.has(url)) { cb(animClipCache.get(url)); return; }
+      gltfLoader.load(url, (gltf) => {
+        const clips = gltf.animations || [];
+        animClipCache.set(url, clips);
+        cb(clips);
+      }, undefined, () => {});
+    }
+
+    function applyCharacterGlb(heroKey, group, heightTarget) {
+      const url = MODEL_ASSETS[heroKey];
+      if (!url || !gltfLoader) return;
+      const mount = (gltf) => {
+        while (group.children.length > 0) group.remove(group.children[0]);
+        const cloned = (typeof THREE.SkeletonUtils !== 'undefined' && THREE.SkeletonUtils.clone)
+          ? THREE.SkeletonUtils.clone(gltf.scene)
+          : gltf.scene.clone(true);
+        const box = new THREE.Box3().setFromObject(cloned);
+        const h = Math.max(0.25, box.getSize(new THREE.Vector3()).y);
+        cloned.scale.setScalar(heightTarget / h);
+        group.add(cloned);
+        loadClipSet('anim_movement', (clips) => {
+          if (!clips || clips.length === 0) return;
+          const mixer = new THREE.AnimationMixer(cloned);
+          mixer.clipAction(clips[0]).play();
+          mixers.push(mixer);
+        });
+      };
+      if (glbTemplateCache.has(url)) mount(glbTemplateCache.get(url));
+      else gltfLoader.load(url, (g) => { glbTemplateCache.set(url, g); mount(g); }, undefined, () => {});
+    }
+
+    function createAdventurerMesh(heroKey, isRival = false) {
+      const g = new THREE.Group();
+      const torso = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.54, 1.25, 10),
+        new THREE.MeshStandardMaterial({ color: isRival ? 0xef4444 : 0x38bdf8 })
       );
-      blade.position.set(0.65, 1.15, 0.45);
-      const auraRing = new THREE.Mesh(
+      torso.position.y = 0.85;
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfde2c4 })
+      );
+      head.position.y = 1.82;
+      const weapon = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.16, 1.55),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.4 })
+      );
+      weapon.position.set(0.62, 1.15, 0.45);
+      const aura = new THREE.Mesh(
         new THREE.RingGeometry(0.75, 0.95, 24),
         new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
       );
-      auraRing.rotation.x = -Math.PI / 2;
-      auraRing.position.y = 0.05;
-      auraRing.visible = false;
-      auraRing.name = 'auraRing';
-      group.add(body, head, blade, auraRing);
-      attachGlbIfConfigured('hero', group, 2.1);
-      return group;
+      aura.rotation.x = -Math.PI / 2;
+      aura.position.y = 0.05;
+      aura.visible = false;
+      aura.name = 'auraRing';
+      g.add(torso, head, weapon, aura);
+      applyCharacterGlb(isRival ? 'barbarian' : heroKey, g, 2.05);
+      return g;
     }
 
-    function buildEnemyRig(archetype) {
-      const group = new THREE.Group();
-      if (archetype === 'dragon') {
-        const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 3.8), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
-        hull.position.y = 2.1;
-        const wingL = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.14, 1.9), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
-        wingL.position.set(-2.3, 2.7, 0);
-        const wingR = wingL.clone(); wingR.position.x = 2.3;
-        group.add(hull, wingL, wingR);
-        attachGlbIfConfigured('dragon', group, 4.2);
+    function createCreatureMesh(archetype) {
+      const g = new THREE.Group();
+      if (archetype === 'lich') {
+        const robe = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.4, 10), new THREE.MeshStandardMaterial({ color: 0x581c87 }));
+        robe.position.y = 1.7;
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 12), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        skull.position.y = 3.65;
+        g.add(robe, skull);
       } else if (archetype === 'slime') {
-        const s = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 10), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 }));
-        s.position.y = 0.85;
-        group.add(s);
-        attachGlbIfConfigured('slime', group, 1.7);
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.25 }));
+        s.position.y = 0.8;
+        g.add(s);
       } else if (archetype === 'golem') {
-        const gMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15), new THREE.MeshStandardMaterial({ color: 0x64748b }));
-        gMesh.position.y = 1.15;
-        group.add(gMesh);
-        attachGlbIfConfigured('golem', group, 2.3);
+        const gl = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1), new THREE.MeshStandardMaterial({ color: 0x78716c }));
+        gl.position.y = 1.1;
+        g.add(gl);
+      } else if (archetype === 'goblin') {
+        const gb = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 1.35, 8), new THREE.MeshStandardMaterial({ color: 0x65a30d }));
+        gb.position.y = 0.7;
+        g.add(gb);
       } else {
-        const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.85, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
-        sk.position.y = 0.92;
-        group.add(sk);
-        attachGlbIfConfigured('skeleton', group, 2.0);
+        const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        sk.position.y = 0.9;
+        g.add(sk);
       }
-      return group;
+      return g;
     }
 
-    function makeLabel(text, color) {
+    function addNameplate(text, color) {
       const el = document.createElement('div');
-      el.className = 'name-tag';
+      el.className = 'tag-lbl';
       el.style.color = color;
       el.textContent = text;
-      document.getElementById('uiLayer').appendChild(el);
+      document.getElementById('hud').appendChild(el);
       return el;
     }
 
-    function project3D(x, y, z) {
+    function toScreenCoords(x, y, z) {
       const v = new THREE.Vector3(x, y, z).project(camera);
       if (v.z > 1) return null;
       return {
@@ -428,244 +356,355 @@
       };
     }
 
-    function spawnFloat(x, y, z, amount, isCrit, enemyHit) {
-      if (document.querySelectorAll('.dmg-float').length > 24) return;
-      const p = project3D(x, y, z);
-      if (!p) return;
+    function spawnDamageText(x, y, z, amount, isCrit, enemyHit) {
+      if (document.querySelectorAll('.pop-dmg').length > 24) return;
+      const pt = toScreenCoords(x, y, z);
+      if (!pt) return;
       const el = document.createElement('div');
-      el.className = 'dmg-float';
-      el.style.left = (p.x + (Math.random() * 30 - 15)) + 'px';
-      el.style.top = p.y + 'px';
-      el.style.fontSize = isCrit ? '21px' : '15px';
+      el.className = 'pop-dmg';
+      el.style.left = (pt.x + (Math.random() * 28 - 14)) + 'px';
+      el.style.top = pt.y + 'px';
+      el.style.fontSize = isCrit ? '20px' : '15px';
       el.style.color = enemyHit ? '#f87171' : (isCrit ? '#fde047' : '#e0f2fe');
       el.textContent = enemyHit ? `-${amount}` : `${amount}${isCrit ? '!' : ''}`;
-      document.getElementById('uiLayer').appendChild(el);
+      document.getElementById('hud').appendChild(el);
       setTimeout(() => el.remove(), 800);
     }
 
-    function spawnShot(x, z, tx, tz, color) {
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color }));
+    function spawnOrbShot(x, z, tx, tz, color) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshBasicMaterial({ color }));
       const from = new THREE.Vector3(x, 1.2, z);
       const to = new THREE.Vector3(tx, 1.4, tz);
       orb.position.copy(from);
       scene.add(orb);
-      shots.push({ mesh: orb, from, to, t: 0 });
+      fxList.push({ mesh: orb, from, to, t: 0 });
     }
 
-    const localHeroMesh = buildHeroRig();
-    localHeroMesh.position.set(localPos.x, 0, localPos.z);
-    scene.add(localHeroMesh);
-    const localHeroLabel = makeLabel('You', '#fde047');
+    let myHeroMesh = createAdventurerMesh(selectedHeroKey, false);
+    myHeroMesh.position.set(pos.x, 0, pos.z);
+    scene.add(myHeroMesh);
+    const myHeroTag = addNameplate('You', '#fde047');
 
-    function triggerSkill(id) {
+    function setHeroModelKey(newKey) {
+      selectedHeroKey = newKey;
+      scene.remove(myHeroMesh);
+      myHeroMesh = createAdventurerMesh(selectedHeroKey, false);
+      myHeroMesh.position.set(pos.x, 0, pos.z);
+      scene.add(myHeroMesh);
+    }
+
+    function renderSkillBar(list) {
+      skills = (Array.isArray(list) && list.length > 0) ? list : DEFAULT_SKILLS.slice();
+      document.getElementById('skillBar').innerHTML = skills.map(sk => `
+        <button type="button" class="sk-btn" onclick="event.stopPropagation();castSkill('${sk.id}')">
+          <div>${sk.icon}</div>
+          <div class="lbl">${sk.key}. ${String(sk.name || '').split(' ')[0]}</div>
+          <div id="cd_${sk.id}" class="sk-cd"></div>
+        </button>
+      `).join('');
+    }
+    renderSkillBar(DEFAULT_SKILLS);
+
+    function openMenu() {
+      document.getElementById('modeMenu').style.display = 'flex';
+    }
+
+    function chooseMode(mode) {
+      currentMode = mode === 'pvp_1v1' ? 'pvp_1v1' : 'dungeon';
+      const inp = document.getElementById('playerNameInput');
+      playerName = (inp && inp.value.trim()) ? inp.value.trim().slice(0, 14) : 'Adventurer';
+      myHeroTag.textContent = playerName;
+      pos.x = 0;
+      pos.z = currentMode === 'dungeon' ? 11 : 7;
+      moveGoal = null;
+      document.getElementById('modeMenu').style.display = 'none';
+      if (socket && socket.connected) {
+        socket.emit('player:enter', { name: playerName, mode: currentMode });
+      }
+    }
+
+    function castSkill(id) {
       const sk = skills.find(s => s.id === id);
       if (!sk) return;
       const now = Date.now();
-      if (cdMap[id] && now < cdMap[id]) return;
-      cdMap[id] = now + (sk.cdMs || 1200);
-      if (!joined) enterDungeon();
-      spawnShot(localPos.x, localPos.z, localPos.x, localPos.z - 6, sk.color || 0x38bdf8);
+      if (cdEnds[id] && now < cdEnds[id]) return;
+      cdEnds[id] = now + (sk.cdMs || 1000);
+      spawnOrbShot(pos.x, pos.z, pos.x, pos.z - 5, sk.color || 0x38bdf8);
       if (socket && socket.connected) socket.emit('player:cast', id);
     }
 
-    const joyZone = document.getElementById('joyZone');
-    const joyKnob = document.getElementById('joyKnob');
-    let joyPointer = null;
+    const joyBase = document.getElementById('joyBase');
+    const joyThumb = document.getElementById('joyThumb');
+    let jPointer = null;
 
-    joyZone.addEventListener('pointerdown', (e) => {
+    joyBase.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      joyPointer = e.pointerId;
-      joyZone.setPointerCapture(e.pointerId);
-      moveTarget = null;
-      setJoy(e);
+      jPointer = e.pointerId;
+      joyBase.setPointerCapture(e.pointerId);
+      moveGoal = null;
+      updateJoyThumb(e);
     });
-    joyZone.addEventListener('pointermove', (e) => {
-      if (e.pointerId === joyPointer) setJoy(e);
-    });
-    joyZone.addEventListener('pointerup', (e) => {
-      if (e.pointerId === joyPointer) {
-        joyPointer = null;
-        joy = { x: 0, y: 0 };
-        joyKnob.style.transform = 'translate(0,0)';
-      }
+    joyBase.addEventListener('pointermove', (e) => { if (e.pointerId === jPointer) updateJoyThumb(e); });
+    joyBase.addEventListener('pointerup', (e) => {
+      if (e.pointerId === jPointer) { jPointer = null; joy = { x: 0, y: 0 }; joyThumb.style.transform = 'translate(0,0)'; }
     });
 
-    function setJoy(e) {
-      const r = joyZone.getBoundingClientRect();
+    function updateJoyThumb(e) {
+      const r = joyBase.getBoundingClientRect();
       let dx = e.clientX - (r.left + r.width / 2);
       let dy = e.clientY - (r.top + r.height / 2);
       const maxR = 28;
-      const dist = Math.hypot(dx, dy);
-      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-      joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      joyThumb.style.transform = `translate(${dx}px,${dy}px)`;
       joy = { x: dx / maxR, y: dy / maxR };
     }
 
     const raycaster = new THREE.Raycaster();
     canvas.addEventListener('pointerdown', (e) => {
-      if (joyPointer !== null) return;
+      if (jPointer !== null) return;
       const ndc = new THREE.Vector2(
         (e.clientX / window.innerWidth) * 2 - 1,
         -(e.clientY / window.innerHeight) * 2 + 1
       );
       raycaster.setFromCamera(ndc, camera);
-      const hits = raycaster.intersectObject(floorMesh);
+      const hits = raycaster.intersectObject(floorPlane);
       if (hits.length > 0) {
-        moveTarget = {
-          x: Math.max(-21, Math.min(21, hits[0].point.x)),
-          z: Math.max(-29, Math.min(14, hits[0].point.z))
+        moveGoal = {
+          x: Math.max(-11.5, Math.min(11.5, hits[0].point.x)),
+          z: Math.max(-39, Math.min(17, hits[0].point.z))
         };
       }
     });
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
-      pressedKeys[k] = true;
-      const matched = skills.find(s => s.key === k);
-      if (matched) triggerSkill(matched.id);
+      keysDown[k] = true;
+      const sk = skills.find(s => s.key === k);
+      if (sk) castSkill(sk.id);
     });
-    window.addEventListener('keyup', (e) => {
-      pressedKeys[e.key.toLowerCase()] = false;
-    });
+    window.addEventListener('keyup', (e) => { keysDown[e.key.toLowerCase()] = false; });
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    let lastFrame = performance.now();
-    let syncTimer = 0;
+    if (socket) {
+      socket.on('connect', () => {
+        socket.emit('player:enter', { name: playerName, mode: currentMode });
+      });
+      socket.on('player:joined', ({ player, skills: skList }) => {
+        myId = player.id;
+        currentMode = player.mode;
+        pos.x = player.x;
+        pos.z = player.z;
+        myHeroTag.textContent = player.name;
+        renderSkillBar(skList);
+      });
+      socket.on('world:state', (st) => {
+        worldSnap = st;
+        const meNow = (st.players || []).find(p => p.id === myId);
+        const roomLabel = meNow ? meNow.room : 'Entry Hall';
+        document.getElementById('roomHud').textContent =
+          `Mode: ${currentMode === 'pvp_1v1' ? 'PvP 1v1' : 'Dungeon'} · ${roomLabel}`;
 
-    function animate(nowP) {
-      requestAnimationFrame(animate);
-      const dt = Math.min(0.08, (nowP - lastFrame) / 1000);
-      lastFrame = nowP;
+        if (currentMode === 'pvp_1v1') {
+          const rival = (st.duelBots || []).find(b => b.ownerId === myId);
+          if (rival) {
+            const pct = Math.max(0, Math.round((rival.hp / rival.maxHp) * 100));
+            document.getElementById('targetTitle').textContent = `${rival.name} (1v1 Rival)`;
+            document.getElementById('targetPct').textContent = `${pct}%`;
+            document.getElementById('targetFill').style.width = `${pct}%`;
+          }
+        } else if (st.dungeon && st.dungeon.boss) {
+          const b = st.dungeon.boss;
+          const pct = Math.max(0, Math.round((b.hp / b.maxHp) * 100));
+          document.getElementById('targetTitle').textContent = b.alive ? `${b.name} (Lv.${b.lv})` : `${b.name} (Defeated)`;
+          document.getElementById('targetPct').textContent = `${pct}%`;
+          document.getElementById('targetFill').style.width = `${pct}%`;
+        }
+
+        document.getElementById('dpsRows').innerHTML = (!st.dpsBoard || st.dpsBoard.length === 0)
+          ? '<div style="color:#64748b">Fight in Dungeon to parse...</div>'
+          : st.dpsBoard.map((r, i) => `<div class="dps-line"><span>${i + 1}. ${r.name}</span><b style="color:#fde047">${r.dps.toLocaleString()}/s</b></div>`).join('');
+      });
+      socket.on('combat:dmg', ({ x, z, amount, isCrit, enemyHit }) => {
+        spawnDamageText(x, enemyHit ? 2.1 : 2.9, z, amount.toLocaleString(), isCrit, enemyHit);
+      });
+      socket.on('combat:vfx', ({ x, z, tx, tz, color }) => {
+        spawnOrbShot(x, z, tx ?? x, tz ?? z, color);
+      });
+      socket.on('dungeon:aoeStart', (a) => {
+        const ring = new THREE.Mesh(
+          new THREE.CircleGeometry(a.radius, 24),
+          new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(a.x, 0.05, a.z);
+        scene.add(ring);
+        aoeMap.set(a.id, ring);
+      });
+      socket.on('dungeon:aoeBlast', ({ id }) => {
+        const r = aoeMap.get(id);
+        if (r) { scene.remove(r); aoeMap.delete(id); }
+      });
+    }
+
+    let prevTime = performance.now();
+    let syncAcc = 0;
+
+    function loop(nowP) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.08, (nowP - prevTime) / 1000);
+      prevTime = nowP;
+
+      for (const mxr of mixers) mxr.update(dt);
 
       let vx = joy.x;
       let vz = joy.y;
-      if (pressedKeys['w'] || pressedKeys['arrowup']) vz -= 1;
-      if (pressedKeys['s'] || pressedKeys['arrowdown']) vz += 1;
-      if (pressedKeys['a'] || pressedKeys['arrowleft']) vx -= 1;
-      if (pressedKeys['d'] || pressedKeys['arrowright']) vx += 1;
+      if (keysDown['w'] || keysDown['arrowup']) vz -= 1;
+      if (keysDown['s'] || keysDown['arrowdown']) vz += 1;
+      if (keysDown['a'] || keysDown['arrowleft']) vx -= 1;
+      if (keysDown['d'] || keysDown['arrowright']) vx += 1;
 
       if (Math.hypot(vx, vz) > 0.04) {
         const len = Math.hypot(vx, vz) || 1;
-        localPos.x = Math.max(-21, Math.min(21, localPos.x + (vx / len) * 11 * dt));
-        localPos.z = Math.max(-29, Math.min(14, localPos.z + (vz / len) * 11 * dt));
-        localPos.rotY = Math.atan2(vx, vz);
-      } else if (moveTarget) {
-        const dx = moveTarget.x - localPos.x;
-        const dz = moveTarget.z - localPos.z;
+        pos.x = Math.max(-11.5, Math.min(11.5, pos.x + (vx / len) * 11 * dt));
+        pos.z = Math.max(-39, Math.min(17, pos.z + (vz / len) * 11 * dt));
+        pos.rotY = Math.atan2(vx, vz);
+      } else if (moveGoal) {
+        const dx = moveGoal.x - pos.x;
+        const dz = moveGoal.z - pos.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 0.35) {
-          localPos.x += (dx / dist) * 11 * dt;
-          localPos.z += (dz / dist) * 11 * dt;
-          localPos.rotY = Math.atan2(dx, dz);
+        if (dist > 0.3) {
+          pos.x += (dx / dist) * 11 * dt;
+          pos.z += (dz / dist) * 11 * dt;
+          pos.rotY = Math.atan2(dx, dz);
         } else {
-          moveTarget = null;
+          moveGoal = null;
         }
       }
 
-      syncTimer += dt;
-      if (joined && socket && socket.connected && syncTimer >= 0.09) {
-        syncTimer = 0;
-        socket.emit('player:move', localPos);
+      syncAcc += dt;
+      if (socket && socket.connected && syncAcc >= 0.09) {
+        syncAcc = 0;
+        socket.emit('player:move', pos);
       }
 
-      localHeroMesh.position.set(localPos.x, 0, localPos.z);
-      localHeroMesh.rotation.y = localPos.rotY;
-      const myServerSnap = (dungeonSnap.players || []).find(p => p.id === myId);
-      const auraObj = localHeroMesh.getObjectByName('auraRing');
-      if (auraObj) auraObj.visible = Boolean(myServerSnap && myServerSnap.aura);
+      myHeroMesh.position.set(pos.x, 0, pos.z);
+      myHeroMesh.rotation.y = pos.rotY;
+      const mySnap = (worldSnap.players || []).find(p => p.id === myId);
+      const auraMesh = myHeroMesh.getObjectByName('auraRing');
+      if (auraMesh) auraMesh.visible = Boolean(mySnap && mySnap.aura);
 
-      const meScr = project3D(localPos.x, 2.5, localPos.z);
+      const meScr = toScreenCoords(pos.x, 2.5, pos.z);
       if (meScr) {
-        localHeroLabel.style.display = 'block';
-        localHeroLabel.style.left = meScr.x + 'px';
-        localHeroLabel.style.top = meScr.y + 'px';
+        myHeroTag.style.display = 'block';
+        myHeroTag.style.left = meScr.x + 'px';
+        myHeroTag.style.top = meScr.y + 'px';
       } else {
-        localHeroLabel.style.display = 'none';
+        myHeroTag.style.display = 'none';
       }
 
-      const otherIds = new Set((dungeonSnap.players || []).filter(p => p.id !== myId).map(p => p.id));
-      for (const [id, r] of heroRigs.entries()) {
-        if (!otherIds.has(id)) { scene.remove(r.mesh); r.lbl.remove(); heroRigs.delete(id); }
+      const otherIds = new Set((worldSnap.players || []).filter(p => p.id !== myId).map(p => p.id));
+      for (const [id, item] of remoteHeroMap.entries()) {
+        if (!otherIds.has(id)) { scene.remove(item.mesh); item.tag.remove(); remoteHeroMap.delete(id); }
       }
-      for (const p of (dungeonSnap.players || [])) {
+      for (const p of (worldSnap.players || [])) {
         if (p.id === myId) continue;
-        let r = heroRigs.get(p.id);
-        if (!r) {
-          const m = buildHeroRig();
-          scene.add(m);
-          r = { mesh: m, lbl: makeLabel(p.name, '#38bdf8') };
-          heroRigs.set(p.id, r);
+        let item = remoteHeroMap.get(p.id);
+        if (!item) {
+          item = { mesh: createAdventurerMesh(selectedHeroKey, false), tag: addNameplate(p.name, '#38bdf8') };
+          scene.add(item.mesh);
+          remoteHeroMap.set(p.id, item);
         }
-        r.mesh.position.set(p.x, 0, p.z);
-        r.mesh.rotation.y = p.rotY;
-        const sc = project3D(p.x, 2.5, p.z);
-        if (sc) { r.lbl.style.display = 'block'; r.lbl.style.left = sc.x + 'px'; r.lbl.style.top = sc.y + 'px'; }
-        else r.lbl.style.display = 'none';
+        item.mesh.position.set(p.x, 0, p.z);
+        item.mesh.rotation.y = p.rotY;
+        const sc = toScreenCoords(p.x, 2.5, p.z);
+        if (sc) { item.tag.style.display = 'block'; item.tag.style.left = sc.x + 'px'; item.tag.style.top = sc.y + 'px'; }
+        else item.tag.style.display = 'none';
       }
 
-      if (dungeonSnap.boss) {
-        if (!bossRig) {
-          bossRig = { mesh: buildEnemyRig('dragon'), lbl: makeLabel(dungeonSnap.boss.name, '#fca5a5') };
-          scene.add(bossRig.mesh);
+      const isPvp = currentMode === 'pvp_1v1';
+      dungeonWorldGroup.visible = !isPvp;
+
+      const aliveMobIds = new Set(!isPvp && worldSnap.dungeon ? worldSnap.dungeon.mobs.filter(m => m.alive).map(m => m.id) : []);
+      for (const [id, item] of mobMap.entries()) {
+        if (!aliveMobIds.has(id)) { scene.remove(item.mesh); item.tag.remove(); mobMap.delete(id); }
+      }
+      if (!isPvp && worldSnap.dungeon) {
+        for (const m of worldSnap.dungeon.mobs) {
+          if (!m.alive) continue;
+          let item = mobMap.get(m.id);
+          if (!item) {
+            item = { mesh: createCreatureMesh(m.archetype), tag: addNameplate(`${m.name} Lv.${m.lv}`, '#fcd34d') };
+            item.mesh.position.set(m.x, 0, m.z);
+            scene.add(item.mesh);
+            mobMap.set(m.id, item);
+          }
+          const sc = toScreenCoords(m.x, 2.2, m.z);
+          if (sc) { item.tag.style.display = 'block'; item.tag.style.left = sc.x + 'px'; item.tag.style.top = sc.y + 'px'; }
+          else item.tag.style.display = 'none';
         }
-        bossRig.mesh.position.set(dungeonSnap.boss.x, 0, dungeonSnap.boss.z);
-        bossRig.mesh.visible = dungeonSnap.boss.alive;
-        const bSc = project3D(dungeonSnap.boss.x, 4.5, dungeonSnap.boss.z);
-        if (bSc && dungeonSnap.boss.alive) {
-          bossRig.lbl.style.display = 'block';
-          bossRig.lbl.style.left = bSc.x + 'px';
-          bossRig.lbl.style.top = bSc.y + 'px';
-        } else {
-          bossRig.lbl.style.display = 'none';
+
+        const b = worldSnap.dungeon.boss;
+        if (b) {
+          if (!bossObj) {
+            bossObj = { mesh: createCreatureMesh(b.archetype), tag: addNameplate(b.name, '#fca5a5') };
+            scene.add(bossObj.mesh);
+          }
+          bossObj.mesh.visible = b.alive;
+          bossObj.mesh.position.set(b.x, 0, b.z);
+          const bSc = toScreenCoords(b.x, 4.3, b.z);
+          if (bSc && b.alive) { bossObj.tag.style.display = 'block'; bossObj.tag.style.left = bSc.x + 'px'; bossObj.tag.style.top = bSc.y + 'px'; }
+          else bossObj.tag.style.display = 'none';
         }
+      } else if (bossObj) {
+        bossObj.mesh.visible = false;
+        bossObj.tag.style.display = 'none';
       }
 
-      const aliveMobIds = new Set((dungeonSnap.mobs || []).filter(m => m.alive).map(m => m.id));
-      for (const [id, r] of mobRigs.entries()) {
-        if (!aliveMobIds.has(id)) { scene.remove(r.mesh); r.lbl.remove(); mobRigs.delete(id); }
-      }
-      for (const m of (dungeonSnap.mobs || [])) {
-        if (!m.alive) continue;
-        let r = mobRigs.get(m.id);
-        if (!r) {
-          r = { mesh: buildEnemyRig(m.archetype), lbl: makeLabel(`${m.name} Lv.${m.lv}`, '#fcd34d') };
-          r.mesh.position.set(m.x, 0, m.z);
-          scene.add(r.mesh);
-          mobRigs.set(m.id, r);
+      const myRival = isPvp ? (worldSnap.duelBots || []).find(b => b.ownerId === myId) : null;
+      if (myRival && myRival.hp > 0) {
+        if (!rivalBotObj) {
+          rivalBotObj = { mesh: createAdventurerMesh('barbarian', true), tag: addNameplate(myRival.name, '#f87171') };
+          scene.add(rivalBotObj.mesh);
         }
-        const mSc = project3D(m.x, 2.2, m.z);
-        if (mSc) { r.lbl.style.display = 'block'; r.lbl.style.left = mSc.x + 'px'; r.lbl.style.top = mSc.y + 'px'; }
-        else r.lbl.style.display = 'none';
+        rivalBotObj.mesh.visible = true;
+        rivalBotObj.mesh.position.set(myRival.x, 0, myRival.z);
+        const rSc = toScreenCoords(myRival.x, 2.5, myRival.z);
+        if (rSc) { rivalBotObj.tag.style.display = 'block'; rivalBotObj.tag.style.left = rSc.x + 'px'; rivalBotObj.tag.style.top = rSc.y + 'px'; }
+        else rivalBotObj.tag.style.display = 'none';
+      } else if (rivalBotObj) {
+        rivalBotObj.mesh.visible = false;
+        rivalBotObj.tag.style.display = 'none';
       }
 
-      camera.position.x += (localPos.x - camera.position.x) * 0.15;
+      camera.position.x += (pos.x - camera.position.x) * 0.15;
       camera.position.y = 19;
-      camera.position.z += ((localPos.z + 16.5) - camera.position.z) * 0.15;
-      camera.lookAt(localPos.x, 1.0, localPos.z - 4);
+      camera.position.z += ((pos.z + 16.5) - camera.position.z) * 0.15;
+      camera.lookAt(pos.x, 1.0, pos.z - 4);
 
-      for (let i = shots.length - 1; i >= 0; i--) {
-        const s = shots[i];
-        s.t += dt * 5;
-        s.mesh.position.lerpVectors(s.from, s.to, Math.min(1, s.t));
-        if (s.t >= 1) { scene.remove(s.mesh); shots.splice(i, 1); }
+      for (let i = fxList.length - 1; i >= 0; i--) {
+        const f = fxList[i];
+        f.t += dt * 5;
+        f.mesh.position.lerpVectors(f.from, f.to, Math.min(1, f.t));
+        if (f.t >= 1) { scene.remove(f.mesh); fxList.splice(i, 1); }
       }
 
       const nowMs = Date.now();
       for (const sk of skills) {
-        const el = document.getElementById('cd_' + sk.id);
-        if (!el) continue;
-        const rem = (cdMap[sk.id] || 0) - nowMs;
-        if (rem > 0) { el.style.display = 'flex'; el.textContent = (rem / 1000).toFixed(1); }
-        else el.style.display = 'none';
+        const cdEl = document.getElementById('cd_' + sk.id);
+        if (!cdEl) continue;
+        const rem = (cdEnds[sk.id] || 0) - nowMs;
+        if (rem > 0) { cdEl.style.display = 'flex'; cdEl.textContent = (rem / 1000).toFixed(1); }
+        else cdEl.style.display = 'none';
       }
 
       renderer.render(scene, camera);
     }
-    requestAnimationFrame(animate);
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
