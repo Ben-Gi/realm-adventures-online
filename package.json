@@ -1,13 +1,13 @@
 {
-  "name": "realm-adventures-mmo",
+  "name": "realm-adventures-online",
   "version": "1.0.0",
-  "description": "Multiplayer Idle Action RPG with Dungeons, PvP Arenas, Leagues & World Bosses",
+  "description": "Multiplayer Idle Action RPG with Dungeons, PvP Arenas, Leagues & Open World Bosses",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js"
   },
   "dependencies": {
-    "express": "^4.21.2",
-    "socket.io": "^4.8.4"
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
   }
 }
