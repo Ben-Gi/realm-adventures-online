@@ -14,9 +14,8 @@
     #view3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
     #uiLayer { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 
-    /* JOIN OVERLAY */
     #joinOverlay {
-      position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 20, 0.88);
+      position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 20, 0.9);
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
     .join-panel {
@@ -25,14 +24,14 @@
     }
     .join-panel input {
       width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155;
-      background: #090e1a; color: #fff; font-size: 15px; margin: 12px 0; outline: none;
+      background: #090e1a; color: #fff; font-size: 15px; margin: 12px 0 8px; outline: none;
     }
+    .conn-note { font-size: 11px; color: #94a3b8; margin-bottom: 12px; min-height: 16px; }
     .join-panel button {
       width: 100%; padding: 12px; border-radius: 10px; border: none;
       background: linear-gradient(90deg, #0284c7, #6366f1); color: #fff; font-weight: 800; font-size: 15px; cursor: pointer;
     }
 
-    /* BOSS BAR */
     .boss-hud {
       position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
       width: min(64vw, 330px); z-index: 10; pointer-events: none;
@@ -40,7 +39,6 @@
     .boss-track { height: 12px; background: rgba(15,23,42,0.88); border: 1px solid #f59e0b; border-radius: 999px; overflow: hidden; margin-top: 3px; }
     .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f59e0b); transition: width 0.14s linear; }
 
-    /* LIVE DPS METER */
     .dps-hud {
       position: fixed; top: 56px; left: 10px; width: 162px; z-index: 10;
       background: rgba(11, 16, 29, 0.8); border: 1px solid rgba(148, 163, 184, 0.28);
@@ -48,7 +46,6 @@
     }
     .dps-item { display: flex; justify-content: space-between; margin-top: 3px; }
 
-    /* JOYSTICK */
     .joy-zone {
       position: fixed; left: 16px; bottom: 116px; width: 92px; height: 92px;
       border-radius: 50%; background: rgba(255,255,255,0.08); border: 1.5px solid rgba(56,189,248,0.5);
@@ -59,7 +56,6 @@
       border-radius: 50%; background: radial-gradient(circle, #38bdf8, #2563eb); pointer-events: none;
     }
 
-    /* 6-SLOT SKILL BAR */
     .skill-bar {
       position: fixed; right: 12px; bottom: 114px; z-index: 15;
       display: grid; grid-template-columns: repeat(3, 54px); gap: 7px; pointer-events: auto;
@@ -76,7 +72,6 @@
       color: #fde047; font-size: 12px; font-weight: 800; display: none; align-items: center; justify-content: center;
     }
 
-    /* CHAT DOCK */
     .chat-dock {
       position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 16;
       background: rgba(11, 16, 29, 0.86); border: 1px solid rgba(148,163,184,0.25);
@@ -108,7 +103,8 @@
       <h3 style="margin:0;color:#38bdf8">THE SHATTERED SANCTUM</h3>
       <div style="font-size:12px;color:#94a3b8;margin-top:4px">1-Dungeon 3D MMORPG · WoW × Cabal Combat</div>
       <input id="nameInput" placeholder="Character name..." maxlength="14" />
-      <button id="enterBtn" onclick="enterDungeon()">ENTER DUNGEON</button>
+      <div id="connNote" class="conn-note">Connecting to dungeon server...</div>
+      <button id="enterBtn" type="button" onclick="enterDungeon()">ENTER DUNGEON</button>
     </div>
   </div>
 
@@ -132,12 +128,11 @@
     <div id="chatScroll" class="chat-scroll"></div>
     <div class="chat-form">
       <input id="chatBox" placeholder="Chat in dungeon..." maxlength="140" onkeydown="if(event.key==='Enter')sendChat()" />
-      <button onclick="sendChat()">Send</button>
+      <button type="button" onclick="sendChat()">Send</button>
     </div>
   </div>
 
   <script>
-    // Optional .glb URLs (e.g. '/models/warrior.glb', '/models/dragon.glb', '/models/skeleton.glb')
     const GLB_MODEL_URLS = {
       hero: null,
       dragon: null,
@@ -146,20 +141,157 @@
       golem: null
     };
 
-    const socket = io();
-    const gltfLoader = THREE.GLTFLoader ? new THREE.GLTFLoader() : null;
+    const FALLBACK_SKILLS = [
+      { id: 'sk1', key: '1', name: 'Crescent Slash', icon: '⚔️', cdMs: 1000, color: 0x38bdf8 },
+      { id: 'sk2', key: '2', name: 'Twin Lance Combo', icon: '⚡', cdMs: 2600, color: 0xf97316 },
+      { id: 'sk3', key: '3', name: 'Mortal Strike', icon: '🩸', cdMs: 4800, color: 0xef4444 },
+      { id: 'sk4', key: '4', name: 'Astral Nova', icon: '🌌', cdMs: 8500, color: 0xc084fc },
+      { id: 'sk5', key: '5', name: 'Battle Aura', icon: '🔥', cdMs: 13000, color: 0xfacc15 },
+      { id: 'sk6', key: '6', name: 'Renewal Ward', icon: '💚', cdMs: 8000, color: 0x22c55e }
+    ];
+
+    const socket = typeof io === 'function' ? io({ reconnectionAttempts: 10, timeout: 10000 }) : null;
+    const gltfLoader = (typeof THREE !== 'undefined' && THREE.GLTFLoader) ? new THREE.GLTFLoader() : null;
     const loadedGlbTemplates = new Map();
 
     let joined = false;
+    let heroName = 'Adventurer';
     let myId = null;
-    let skills = [];
+    let skills = FALLBACK_SKILLS.slice();
     let cdMap = {};
     let localPos = { x: 0, z: 7, rotY: Math.PI };
-    let moveTarget = null; // For tap-to-move on ground
+    let moveTarget = null;
     let joy = { x: 0, y: 0 };
     let pressedKeys = {};
     let dungeonSnap = { mobs: [], boss: null, players: [], dpsBoard: [] };
 
+    function setConnNote(msg, isErr = false) {
+      const el = document.getElementById('connNote');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.color = isErr ? '#f87171' : '#94a3b8';
+    }
+
+    function appendChat(m) {
+      const log = document.getElementById('chatScroll');
+      if (!log) return;
+      const div = document.createElement('div');
+      div.innerHTML = `<b style="color:#38bdf8">${m.sender}:</b> ${m.text}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function renderSkills(list) {
+      skills = (Array.isArray(list) && list.length > 0) ? list : FALLBACK_SKILLS.slice();
+      const bar = document.getElementById('skillBar');
+      if (!bar) return;
+      bar.innerHTML = skills.map(sk => `
+        <button class="sk-slot" type="button" onclick="event.stopPropagation();triggerSkill('${sk.id}')">
+          <div>${sk.icon}</div>
+          <div class="sub">${sk.key}. ${String(sk.name || '').split(' ')[0]}</div>
+          <div id="cd_${sk.id}" class="sk-cd"></div>
+        </button>
+      `).join('');
+    }
+
+    // Always render skill bar right away so buttons work even before server reply
+    renderSkills(FALLBACK_SKILLS);
+
+    function enterDungeon() {
+      const inp = document.getElementById('nameInput');
+      heroName = (inp && inp.value.trim()) ? inp.value.trim().slice(0, 14) : 'Adventurer';
+      joined = true;
+
+      const overlay = document.getElementById('joinOverlay');
+      if (overlay) overlay.style.display = 'none';
+
+      if (typeof localHeroLabel !== 'undefined' && localHeroLabel) {
+        localHeroLabel.textContent = heroName;
+      }
+
+      if (socket) {
+        if (socket.connected) {
+          socket.emit('player:join', heroName);
+        } else {
+          setConnNote('Waking server... reconnecting automatically.');
+          socket.connect();
+        }
+      }
+      appendChat({ sender: 'System', text: `Entered The Shattered Sanctum as ${heroName}. Move with WASD/Arrows, Joystick, or Tap Ground.` });
+    }
+
+    function sendChat() {
+      const inp = document.getElementById('chatBox');
+      if (!inp) return;
+      const text = inp.value.trim();
+      if (!text) return;
+      if (socket && socket.connected) {
+        socket.emit('chat:send', text);
+      } else {
+        appendChat({ sender: heroName, text });
+      }
+      inp.value = '';
+    }
+
+    if (socket) {
+      socket.on('connect', () => {
+        setConnNote('Connected to dungeon server.');
+        if (joined) socket.emit('player:join', heroName);
+      });
+      socket.on('connect_error', () => {
+        setConnNote('Server starting up or offline — you can still enter & test locally.', true);
+      });
+      socket.on('player:init', ({ player, skills: skList, chat }) => {
+        myId = player.id;
+        localPos.x = player.x;
+        localPos.z = player.z;
+        if (typeof localHeroLabel !== 'undefined' && localHeroLabel) {
+          localHeroLabel.textContent = player.name;
+        }
+        renderSkills(skList);
+        const log = document.getElementById('chatScroll');
+        if (log) log.innerHTML = '';
+        (chat || []).forEach(appendChat);
+      });
+      socket.on('chat:msg', appendChat);
+      socket.on('dungeon:state', (st) => {
+        dungeonSnap = st;
+        if (st.boss) {
+          const pct = Math.max(0, Math.round((st.boss.hp / st.boss.maxHp) * 100));
+          document.getElementById('bossName').textContent = st.boss.alive
+            ? `${st.boss.name} (Lv.${st.boss.lv})`
+            : `${st.boss.name} (Cleared)`;
+          document.getElementById('bossPct').textContent = `${pct}%`;
+          document.getElementById('bossBar').style.width = `${pct}%`;
+        }
+        document.getElementById('dpsRows').innerHTML = (!st.dpsBoard || st.dpsBoard.length === 0)
+          ? '<div style="color:#64748b">Hit enemies to parse...</div>'
+          : st.dpsBoard.map((r, idx) => `<div class="dps-item"><span>${idx + 1}. ${r.name}</span><b style="color:#fde047">${r.dps.toLocaleString()}/s</b></div>`).join('');
+      });
+      socket.on('combat:dmg', ({ x, z, amount, isCrit, enemyHit }) => {
+        spawnFloat(x, enemyHit ? 2.1 : 2.9, z, amount.toLocaleString(), isCrit, enemyHit);
+      });
+      socket.on('combat:vfx', ({ x, z, tx, tz, color }) => {
+        spawnShot(x, z, tx ?? x, tz ?? z, color);
+      });
+      socket.on('dungeon:aoeStart', (a) => {
+        if (typeof scene === 'undefined') return;
+        const c = new THREE.Mesh(
+          new THREE.CircleGeometry(a.radius, 24),
+          new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.34 })
+        );
+        c.rotation.x = -Math.PI / 2;
+        c.position.set(a.x, 0.05, a.z);
+        scene.add(c);
+        aoeCircles.set(a.id, c);
+      });
+      socket.on('dungeon:aoeBlast', ({ id }) => {
+        const c = aoeCircles.get(id);
+        if (c && typeof scene !== 'undefined') { scene.remove(c); aoeCircles.delete(id); }
+      });
+    }
+
+    // Three.js Scene Setup
     const canvas = document.getElementById('view3d');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -207,13 +339,13 @@
       if (!url || !gltfLoader) return;
       const mount = (gltf) => {
         while (container.children.length > 0) container.remove(container.children[0]);
-        const cloned = (THREE.SkeletonUtils && THREE.SkeletonUtils.clone)
+        const skelClone = (typeof THREE.SkeletonUtils !== 'undefined' && THREE.SkeletonUtils.clone)
           ? THREE.SkeletonUtils.clone(gltf.scene)
           : gltf.scene.clone(true);
-        const box = new THREE.Box3().setFromObject(cloned);
+        const box = new THREE.Box3().setFromObject(skelClone);
         const h = Math.max(0.25, box.getSize(new THREE.Vector3()).y);
-        cloned.scale.setScalar(targetHeight / h);
-        container.add(cloned);
+        skelClone.scale.setScalar(targetHeight / h);
+        container.add(skelClone);
       };
       if (loadedGlbTemplates.has(url)) {
         mount(loadedGlbTemplates.get(url));
@@ -227,10 +359,10 @@
 
     function buildHeroRig() {
       const group = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.95, 6, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-      body.position.y = 1.0;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 1.35, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      body.position.y = 0.85;
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfde2c4 }));
-      head.position.y = 1.9;
+      head.position.y = 1.82;
       const blade = new THREE.Mesh(
         new THREE.BoxGeometry(0.16, 0.16, 1.65),
         new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xea580c, emissiveIntensity: 0.45 })
@@ -311,28 +443,31 @@
       setTimeout(() => el.remove(), 800);
     }
 
-    // Always create local preview/player rig immediately so character is never missing
+    function spawnShot(x, z, tx, tz, color) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color }));
+      const from = new THREE.Vector3(x, 1.2, z);
+      const to = new THREE.Vector3(tx, 1.4, tz);
+      orb.position.copy(from);
+      scene.add(orb);
+      shots.push({ mesh: orb, from, to, t: 0 });
+    }
+
     const localHeroMesh = buildHeroRig();
     localHeroMesh.position.set(localPos.x, 0, localPos.z);
     scene.add(localHeroMesh);
     const localHeroLabel = makeLabel('You', '#fde047');
 
-    function enterDungeon() {
-      const name = document.getElementById('nameInput').value.trim() || 'Adventurer';
-      joined = true;
-      localHeroLabel.textContent = name;
-      document.getElementById('joinOverlay').style.display = 'none';
-      socket.emit('player:join', name);
+    function triggerSkill(id) {
+      const sk = skills.find(s => s.id === id);
+      if (!sk) return;
+      const now = Date.now();
+      if (cdMap[id] && now < cdMap[id]) return;
+      cdMap[id] = now + (sk.cdMs || 1200);
+      if (!joined) enterDungeon();
+      spawnShot(localPos.x, localPos.z, localPos.x, localPos.z - 6, sk.color || 0x38bdf8);
+      if (socket && socket.connected) socket.emit('player:cast', id);
     }
 
-    function sendChat() {
-      const inp = document.getElementById('chatBox');
-      if (!inp.value.trim()) return;
-      socket.emit('chat:send', inp.value.trim());
-      inp.value = '';
-    }
-
-    // Joystick + Tap-to-Move on Ground + Keyboard (1-6 & WASD)
     const joyZone = document.getElementById('joyZone');
     const joyKnob = document.getElementById('joyKnob');
     let joyPointer = null;
@@ -398,91 +533,6 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    function renderSkills(list) {
-      skills = list;
-      document.getElementById('skillBar').innerHTML = list.map(sk => `
-        <button class="sk-slot" onclick="event.stopPropagation();triggerSkill('${sk.id}')">
-          <div>${sk.icon}</div>
-          <div class="sub">${sk.key}. ${sk.name.split(' ')[0]}</div>
-          <div id="cd_${sk.id}" class="sk-cd"></div>
-        </button>
-      `).join('');
-    }
-
-    function triggerSkill(id) {
-      const sk = skills.find(s => s.id === id);
-      if (!sk) return;
-      const now = Date.now();
-      if (cdMap[id] && now < cdMap[id]) return;
-      cdMap[id] = now + sk.cdMs;
-      if (!joined) enterDungeon();
-      socket.emit('player:cast', id);
-    }
-
-    function appendChat(m) {
-      const log = document.getElementById('chatScroll');
-      const div = document.createElement('div');
-      div.innerHTML = `<b style="color:#38bdf8">${m.sender}:</b> ${m.text}`;
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
-    }
-
-    socket.on('player:init', ({ player, skills: skList, chat }) => {
-      myId = player.id;
-      localPos.x = player.x;
-      localPos.z = player.z;
-      localHeroLabel.textContent = player.name;
-      renderSkills(skList);
-      document.getElementById('chatScroll').innerHTML = '';
-      chat.forEach(appendChat);
-    });
-
-    socket.on('chat:msg', appendChat);
-
-    socket.on('dungeon:state', (st) => {
-      dungeonSnap = st;
-      if (st.boss) {
-        const pct = Math.max(0, Math.round((st.boss.hp / st.boss.maxHp) * 100));
-        document.getElementById('bossName').textContent = st.boss.alive
-          ? `${st.boss.name} (Lv.${st.boss.lv})`
-          : `${st.boss.name} (Cleared)`;
-        document.getElementById('bossPct').textContent = `${pct}%`;
-        document.getElementById('bossBar').style.width = `${pct}%`;
-      }
-      document.getElementById('dpsRows').innerHTML = st.dpsBoard.length === 0
-        ? '<div style="color:#64748b">Hit enemies to parse...</div>'
-        : st.dpsBoard.map((r, idx) => `<div class="dps-item"><span>${idx + 1}. ${r.name}</span><b style="color:#fde047">${r.dps.toLocaleString()}/s</b></div>`).join('');
-    });
-
-    socket.on('combat:dmg', ({ x, z, amount, isCrit, enemyHit }) => {
-      spawnFloat(x, enemyHit ? 2.1 : 2.9, z, amount.toLocaleString(), isCrit, enemyHit);
-    });
-
-    socket.on('combat:vfx', ({ x, z, tx, tz, color }) => {
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color }));
-      const from = new THREE.Vector3(x, 1.2, z);
-      const to = new THREE.Vector3(tx ?? x, 1.4, tz ?? z);
-      orb.position.copy(from);
-      scene.add(orb);
-      shots.push({ mesh: orb, from, to, t: 0 });
-    });
-
-    socket.on('dungeon:aoeStart', (a) => {
-      const c = new THREE.Mesh(
-        new THREE.CircleGeometry(a.radius, 24),
-        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.34 })
-      );
-      c.rotation.x = -Math.PI / 2;
-      c.position.set(a.x, 0.05, a.z);
-      scene.add(c);
-      aoeCircles.set(a.id, c);
-    });
-
-    socket.on('dungeon:aoeBlast', ({ id }) => {
-      const c = aoeCircles.get(id);
-      if (c) { scene.remove(c); aoeCircles.delete(id); }
-    });
-
     let lastFrame = performance.now();
     let syncTimer = 0;
 
@@ -517,15 +567,14 @@
       }
 
       syncTimer += dt;
-      if (joined && syncTimer >= 0.09) {
+      if (joined && socket && socket.connected && syncTimer >= 0.09) {
         syncTimer = 0;
         socket.emit('player:move', localPos);
       }
 
-      // Update local player mesh + label
       localHeroMesh.position.set(localPos.x, 0, localPos.z);
       localHeroMesh.rotation.y = localPos.rotY;
-      const myServerSnap = dungeonSnap.players.find(p => p.id === myId);
+      const myServerSnap = (dungeonSnap.players || []).find(p => p.id === myId);
       const auraObj = localHeroMesh.getObjectByName('auraRing');
       if (auraObj) auraObj.visible = Boolean(myServerSnap && myServerSnap.aura);
 
@@ -538,12 +587,11 @@
         localHeroLabel.style.display = 'none';
       }
 
-      // Sync other connected players
-      const otherIds = new Set(dungeonSnap.players.filter(p => p.id !== myId).map(p => p.id));
+      const otherIds = new Set((dungeonSnap.players || []).filter(p => p.id !== myId).map(p => p.id));
       for (const [id, r] of heroRigs.entries()) {
         if (!otherIds.has(id)) { scene.remove(r.mesh); r.lbl.remove(); heroRigs.delete(id); }
       }
-      for (const p of dungeonSnap.players) {
+      for (const p of (dungeonSnap.players || [])) {
         if (p.id === myId) continue;
         let r = heroRigs.get(p.id);
         if (!r) {
@@ -559,7 +607,6 @@
         else r.lbl.style.display = 'none';
       }
 
-      // Sync Boss
       if (dungeonSnap.boss) {
         if (!bossRig) {
           bossRig = { mesh: buildEnemyRig('dragon'), lbl: makeLabel(dungeonSnap.boss.name, '#fca5a5') };
@@ -577,12 +624,11 @@
         }
       }
 
-      // Sync Mobs
-      const aliveMobIds = new Set(dungeonSnap.mobs.filter(m => m.alive).map(m => m.id));
+      const aliveMobIds = new Set((dungeonSnap.mobs || []).filter(m => m.alive).map(m => m.id));
       for (const [id, r] of mobRigs.entries()) {
         if (!aliveMobIds.has(id)) { scene.remove(r.mesh); r.lbl.remove(); mobRigs.delete(id); }
       }
-      for (const m of dungeonSnap.mobs) {
+      for (const m of (dungeonSnap.mobs || [])) {
         if (!m.alive) continue;
         let r = mobRigs.get(m.id);
         if (!r) {
@@ -596,7 +642,6 @@
         else r.lbl.style.display = 'none';
       }
 
-      // Camera follows player
       camera.position.x += (localPos.x - camera.position.x) * 0.15;
       camera.position.y = 19;
       camera.position.z += ((localPos.z + 16.5) - camera.position.z) * 0.15;
