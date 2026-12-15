@@ -22,42 +22,104 @@ app.get('*', (_req, res) => {
   return res.status(404).send('public/index.html not found');
 });
 
-const SKILLS = [
-  { id: 's1', key: '1', name: 'Crescent Slash', badge: 'CABAL', icon: '⚔️', cdMs: 950, coeff: 1.4, color: 0x38bdf8, range: 7.5 },
-  { id: 's2', key: '2', name: 'Twin Combo', badge: 'CABAL', icon: '⚡', cdMs: 2400, coeff: 2.2, hits: 2, color: 0xf97316, range: 8.5 },
-  { id: 's3', key: '3', name: 'Mortal Cleave', badge: 'WOW', icon: '🩸', cdMs: 4500, coeff: 2.9, aoe: true, color: 0xef4444, range: 9.0 },
-  { id: 's4', key: '4', name: 'Frost Nova', badge: 'WOW', icon: '❄️', cdMs: 7500, coeff: 3.6, aoe: true, color: 0x67e8f9, range: 10.5 },
-  { id: 's5', key: '5', name: 'Battle Aura', badge: 'CABAL', icon: '🔥', cdMs: 12000, buffMs: 7000, color: 0xfacc15, range: 0 },
-  { id: 's6', key: '6', name: 'Healing Ward', badge: 'WOW', icon: '💚', cdMs: 7500, healPct: 0.3, shieldPct: 0.2, color: 0x22c55e, range: 0 }
-];
+const CLASS_PROFILES = {
+  blader: {
+    label: 'Blader',
+    weaponLabel: 'Twin Swords',
+    atk: 1550,
+    def: 410,
+    critChance: 0.38,
+    critMult: 1.9,
+    maxHp: 7200,
+    skills: [
+      { id: 'b1', key: '1', name: 'Crescent Slash', badge: 'CABAL', icon: '⚔️', cdMs: 900, coeff: 1.45, color: 0x38bdf8, range: 7.5 },
+      { id: 'b2', key: '2', name: 'Blade Combo', badge: 'CABAL', icon: '⚡', cdMs: 2200, coeff: 2.35, hits: 2, color: 0xf97316, range: 8.5 },
+      { id: 'b3', key: '3', name: 'Phantom Edge', badge: 'WOW', icon: '🌀', cdMs: 4400, coeff: 2.95, aoe: true, color: 0x60a5fa, range: 9.5 },
+      { id: 'b4', key: '4', name: 'Crimson Sever', badge: 'CABAL', icon: '🗡️', cdMs: 7200, coeff: 3.85, hits: 2, color: 0xef4444, range: 8.5 },
+      { id: 'b5', key: '5', name: 'Battle Aura', badge: 'CABAL', icon: '🔥', cdMs: 12000, buffMs: 7500, color: 0xfacc15, range: 0 },
+      { id: 'b6', key: '6', name: 'Evasive Ward', badge: 'WOW', icon: '🛡️', cdMs: 8000, healPct: 0.22, shieldPct: 0.25, color: 0x22c55e, range: 0 }
+    ]
+  },
+  wizard: {
+    label: 'Wizard',
+    weaponLabel: 'Arcane Staff',
+    atk: 1680,
+    def: 340,
+    critChance: 0.35,
+    critMult: 2.0,
+    maxHp: 6400,
+    skills: [
+      { id: 'w1', key: '1', name: 'Arcane Bolt', badge: 'WOW', icon: '🔮', cdMs: 950, coeff: 1.5, color: 0xa855f7, range: 11.0 },
+      { id: 'w2', key: '2', name: 'Frost Nova', badge: 'WOW', icon: '❄️', cdMs: 3200, coeff: 2.4, aoe: true, color: 0x67e8f9, range: 10.5 },
+      { id: 'w3', key: '3', name: 'Chain Lightning', badge: 'CABAL', icon: '⚡', cdMs: 4800, coeff: 3.1, hits: 2, aoe: true, color: 0x38bdf8, range: 11.5 },
+      { id: 'w4', key: '4', name: 'Meteor Burst', badge: 'WOW', icon: '☄️', cdMs: 8200, coeff: 4.3, aoe: true, color: 0xf97316, range: 12.0 },
+      { id: 'w5', key: '5', name: 'Astral Aura', badge: 'CABAL', icon: '✨', cdMs: 12500, buffMs: 7500, color: 0xc084fc, range: 0 },
+      { id: 'w6', key: '6', name: 'Mana Barrier', badge: 'WOW', icon: '💠', cdMs: 8000, healPct: 0.2, shieldPct: 0.32, color: 0x22c55e, range: 0 }
+    ]
+  },
+  slayer: {
+    label: 'Slayer',
+    weaponLabel: 'Big Greatsword',
+    atk: 1760,
+    def: 460,
+    critChance: 0.32,
+    critMult: 1.95,
+    maxHp: 8200,
+    skills: [
+      { id: 'sl1', key: '1', name: 'Greatsword Cleave', badge: 'CABAL', icon: '🗡️', cdMs: 1100, coeff: 1.65, aoe: true, color: 0xf97316, range: 8.5 },
+      { id: 'sl2', key: '2', name: 'Execution Slam', badge: 'CABAL', icon: '💥', cdMs: 3000, coeff: 3.2, color: 0xef4444, range: 8.0 },
+      { id: 'sl3', key: '3', name: 'Whirlwind Blade', badge: 'WOW', icon: '🌪️', cdMs: 5000, coeff: 3.3, aoe: true, color: 0x38bdf8, range: 10.0 },
+      { id: 'sl4', key: '4', name: 'Ruin Breaker', badge: 'CABAL', icon: '🔥', cdMs: 8500, coeff: 4.4, aoe: true, color: 0xfacc15, range: 10.5 },
+      { id: 'sl5', key: '5', name: 'Berserk Aura', badge: 'CABAL', icon: '💢', cdMs: 13000, buffMs: 7500, color: 0xf43f5e, range: 0 },
+      { id: 'sl6', key: '6', name: 'Iron Resolve', badge: 'WOW', icon: '🛡️', cdMs: 8500, healPct: 0.26, shieldPct: 0.25, color: 0x22c55e, range: 0 }
+    ]
+  },
+  priest: {
+    label: 'Priest',
+    weaponLabel: 'Sacred Staff',
+    atk: 1320,
+    def: 450,
+    critChance: 0.3,
+    critMult: 1.8,
+    maxHp: 7400,
+    skills: [
+      { id: 'p1', key: '1', name: 'Holy Smite', badge: 'WOW', icon: '☀️', cdMs: 1000, coeff: 1.35, color: 0xfde047, range: 10.5 },
+      { id: 'p2', key: '2', name: 'Greater Heal', badge: 'WOW', icon: '💚', cdMs: 2800, healPct: 0.36, color: 0x22c55e, range: 0 },
+      { id: 'p3', key: '3', name: 'Sanctuary Nova', badge: 'WOW', icon: '✨', cdMs: 5500, healPct: 0.25, shieldPct: 0.22, aoe: true, color: 0x4ade80, range: 10.0 },
+      { id: 'p4', key: '4', name: 'Judgment Ray', badge: 'WOW', icon: '⚡', cdMs: 6500, coeff: 3.1, aoe: true, color: 0x38bdf8, range: 11.0 },
+      { id: 'p5', key: '5', name: 'Spirit Aura', badge: 'CABAL', icon: '🕊️', cdMs: 12000, buffMs: 8000, color: 0x34d399, range: 0 },
+      { id: 'p6', key: '6', name: 'Divine Aegis', badge: 'WOW', icon: '🛡️', cdMs: 8500, healPct: 0.22, shieldPct: 0.38, color: 0x67e8f9, range: 0 }
+    ]
+  }
+};
 
 const ROOMS = [
-  { id: 'r_entry', name: 'Entry Hall', minX: -9, maxX: 9, minZ: 4, maxZ: 18 },
-  { id: 'r_mobs_a', name: 'Bone Courtyard', minX: -12, maxX: 12, minZ: -10, maxZ: 4 },
-  { id: 'r_mobs_b', name: 'Sunken Vault', minX: -12, maxX: 12, minZ: -24, maxZ: -10 },
-  { id: 'r_boss', name: 'Boss Sanctum', minX: -14, maxX: 14, minZ: -42, maxZ: -24 }
+  { id: 'r_entry', name: 'Entry Gate', minX: -9, maxX: 9, minZ: 4, maxZ: 18 },
+  { id: 'r_skel_hall', name: 'Bone Hall', minX: -12, maxX: 12, minZ: -10, maxZ: 4 },
+  { id: 'r_crypt_vault', name: 'Skeleton Crypt', minX: -12, maxX: 12, minZ: -24, maxZ: -10 },
+  { id: 'r_boss_throne', name: 'Skeleton Lord Throne', minX: -14, maxX: 14, minZ: -42, maxZ: -24 }
 ];
 
-function createDungeonInstance() {
+function createSkeletonDungeon() {
   return {
-    name: 'Sanctum Vaults',
+    name: 'Catacombs of the Skeletons',
     mobs: [
-      { id: 'm_skel_1', room: 'Bone Courtyard', archetype: 'skeleton', name: 'Crypt Skeleton', lv: 8, x: -5, z: -3, hp: 28000, maxHp: 28000, atk: 160, def: 110, alive: true },
-      { id: 'm_gob_1', room: 'Bone Courtyard', archetype: 'goblin', name: 'Ruin Goblin', lv: 9, x: 5, z: -4, hp: 26000, maxHp: 26000, atk: 175, def: 100, alive: true },
-      { id: 'm_slime_1', room: 'Sunken Vault', archetype: 'slime', name: 'Ooze Slime', lv: 11, x: -5.5, z: -17, hp: 36000, maxHp: 36000, atk: 190, def: 150, alive: true },
-      { id: 'm_golem_1', room: 'Sunken Vault', archetype: 'golem', name: 'Stone Warden', lv: 12, x: 5.5, z: -18, hp: 44000, maxHp: 44000, atk: 220, def: 190, alive: true }
+      { id: 'skel_1', room: 'Bone Hall', archetype: 'skeleton_warrior', name: 'Bone Warrior', lv: 10, x: -5.5, z: -3, hp: 32000, maxHp: 32000, atk: 170, def: 120, alive: true },
+      { id: 'skel_2', room: 'Bone Hall', archetype: 'skeleton_rogue', name: 'Crypt Stalker', lv: 11, x: 5.5, z: -4, hp: 28000, maxHp: 28000, atk: 195, def: 105, alive: true },
+      { id: 'skel_3', room: 'Skeleton Crypt', archetype: 'skeleton_mage', name: 'Ruin Acolyte', lv: 13, x: -5.5, z: -17, hp: 36000, maxHp: 36000, atk: 220, def: 130, alive: true },
+      { id: 'skel_4', room: 'Skeleton Crypt', archetype: 'skeleton_warrior', name: 'Iron Revenant', lv: 14, x: 5.5, z: -18, hp: 48000, maxHp: 48000, atk: 245, def: 185, alive: true }
     ],
     boss: {
-      id: 'b_lich',
-      room: 'Boss Sanctum',
-      archetype: 'lich',
-      name: 'Arch-Lich Malakor',
-      lv: 16,
+      id: 'boss_skel_lord',
+      room: 'Skeleton Lord Throne',
+      archetype: 'skeleton_lord',
+      name: 'Lord Vael, Sovereign Skeleton',
+      lv: 18,
       x: 0,
       z: -33,
-      hp: 260000,
-      maxHp: 260000,
-      atk: 380,
+      hp: 290000,
+      maxHp: 290000,
+      atk: 390,
       def: 230,
       alive: true,
       nextAoeAt: Date.now() + 5500
@@ -68,22 +130,26 @@ function createDungeonInstance() {
   };
 }
 
-let dungeon = createDungeonInstance();
+let dungeon = createSkeletonDungeon();
 const players = new Map();
 const duelBots = new Map();
+
+function getProfile(classKey) {
+  return CLASS_PROFILES[classKey] || CLASS_PROFILES.blader;
+}
 
 function getRoomForPos(x, z) {
   for (const r of ROOMS) {
     if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return r.name;
   }
-  return 'Dungeon Corridor';
+  return 'Catacombs Corridor';
 }
 
 function buildDpsRanking(now) {
   return Array.from(dungeon.dps.values())
     .map(d => {
       const secs = Math.max(1, (now - d.startedAt) / 1000);
-      return { name: d.name, totalDmg: d.totalDmg, dps: Math.round(d.totalDmg / secs) };
+      return { name: d.name, className: d.className, totalDmg: d.totalDmg, dps: Math.round(d.totalDmg / secs) };
     })
     .sort((a, b) => b.totalDmg - a.totalDmg)
     .slice(0, 6);
@@ -142,7 +208,7 @@ setInterval(() => {
     if (p.mode !== 'pvp_1v1' || p.hp <= 0) continue;
     let bot = duelBots.get(sid);
     if (!bot) {
-      bot = { name: 'Arena Rival', archetype: 'knight_rival', x: 0, z: -7, hp: 9000, maxHp: 9000, atk: 240, def: 220, nextAtk: now + 1500 };
+      bot = { name: 'Arena Rival', classKey: 'slayer', x: 0, z: -7, hp: 9200, maxHp: 9200, atk: 245, def: 220, nextAtk: now + 1500 };
       duelBots.set(sid, bot);
     }
     const dx = p.x - bot.x;
@@ -157,7 +223,6 @@ setInterval(() => {
       p.hp = Math.max(0, p.hp - bDmg);
       io.emit('combat:dmg', { x: p.x, z: p.z, amount: bDmg, isCrit: false, enemyHit: true });
       if (p.hp <= 0) {
-        io.emit('pvp:result', { targetId: sid, won: false });
         setTimeout(() => {
           const cur = players.get(sid);
           if (cur && cur.mode === 'pvp_1v1') {
@@ -170,7 +235,7 @@ setInterval(() => {
   }
 
   if (!dungeon.boss.alive && dungeon.resetAt && now >= dungeon.resetAt) {
-    dungeon = createDungeonInstance();
+    dungeon = createSkeletonDungeon();
   }
 
   io.emit('world:state', {
@@ -183,6 +248,8 @@ setInterval(() => {
     players: Array.from(players.values()).map(p => ({
       id: p.id,
       name: p.name,
+      classKey: p.classKey,
+      classLabel: p.classLabel,
       mode: p.mode,
       room: getRoomForPos(p.x, p.z),
       x: p.x,
@@ -190,75 +257,91 @@ setInterval(() => {
       rotY: p.rotY,
       hp: p.hp,
       maxHp: p.maxHp,
+      shield: p.shield,
       aura: now < (p.auraUntil || 0)
     })),
     duelBots: Array.from(duelBots.entries()).map(([sid, b]) => ({
-      ownerId: sid, name: b.name, archetype: b.archetype, x: b.x, z: b.z, hp: b.hp, maxHp: b.maxHp
+      ownerId: sid, name: b.name, classKey: b.classKey, x: b.x, z: b.z, hp: b.hp, maxHp: b.maxHp
     })),
     dpsBoard: buildDpsRanking(now)
   });
 }, 100);
 
+function buildPlayerSession(socketId, name, classKey, mode) {
+  const prof = getProfile(classKey);
+  const chosenMode = mode === 'pvp_1v1' ? 'pvp_1v1' : 'dungeon';
+  return {
+    id: socketId,
+    name: String(name || prof.label).trim().slice(0, 14) || prof.label,
+    classKey: Object.keys(CLASS_PROFILES).includes(classKey) ? classKey : 'blader',
+    classLabel: prof.label,
+    mode: chosenMode,
+    x: (Math.random() * 4 - 2),
+    z: chosenMode === 'dungeon' ? 11 : 7,
+    rotY: Math.PI,
+    atk: prof.atk,
+    def: prof.def,
+    critChance: prof.critChance,
+    critMult: prof.critMult,
+    hp: prof.maxHp,
+    maxHp: prof.maxHp,
+    shield: 0,
+    auraUntil: 0,
+    cds: {}
+  };
+}
+
 io.on('connection', (socket) => {
-  socket.on('player:enter', ({ name, mode }) => {
-    const cleanName = String(name || 'Adventurer').trim().slice(0, 14) || 'Adventurer';
-    const chosenMode = mode === 'pvp_1v1' ? 'pvp_1v1' : 'dungeon';
-    const p = {
-      id: socket.id,
-      name: cleanName,
-      mode: chosenMode,
-      x: (Math.random() * 4 - 2),
-      z: chosenMode === 'dungeon' ? 11 : 7,
-      rotY: Math.PI,
-      atk: 1500,
-      def: 420,
-      critChance: 0.34,
-      critMult: 1.85,
-      hp: 7500,
-      maxHp: 7500,
-      shield: 0,
-      auraUntil: 0,
-      cds: {}
-    };
-    if (chosenMode === 'pvp_1v1') {
-      duelBots.set(socket.id, { name: 'Arena Rival', archetype: 'knight_rival', x: 0, z: -7, hp: 9000, maxHp: 9000, atk: 240, def: 220, nextAtk: Date.now() + 1500 });
+  socket.on('player:enter', ({ name, classKey, mode }) => {
+    const p = buildPlayerSession(socket.id, name, classKey, mode);
+    if (p.mode === 'pvp_1v1') {
+      duelBots.set(socket.id, { name: 'Arena Rival', classKey: 'slayer', x: 0, z: -7, hp: 9200, maxHp: 9200, atk: 245, def: 220, nextAtk: Date.now() + 1500 });
     } else {
       duelBots.delete(socket.id);
     }
     players.set(socket.id, p);
-    socket.emit('player:joined', { player: p, skills: SKILLS });
+    socket.emit('player:joined', { player: p, skills: getProfile(p.classKey).skills });
   });
 
   socket.on('player:move', ({ x, z, rotY }) => {
     const p = players.get(socket.id);
     if (!p || p.hp <= 0) return;
-    p.x = Math.max(-14, Math.min(14, Number(x) || 0));
-    p.z = Math.max(-41, Math.min(18, Number(z) || 0));
+    p.x = Math.max(-11.5, Math.min(11.5, Number(x) || 0));
+    p.z = Math.max(-39, Math.min(17, Number(z) || 0));
     p.rotY = Number(rotY) || 0;
   });
 
   socket.on('player:cast', (skillId) => {
     const p = players.get(socket.id);
     if (!p || p.hp <= 0) return;
-    const sk = SKILLS.find(s => s.id === skillId);
+    const prof = getProfile(p.classKey);
+    const sk = prof.skills.find(s => s.id === skillId);
     if (!sk) return;
     const now = Date.now();
     if (p.cds[sk.id] && now < p.cds[sk.id]) return;
     p.cds[sk.id] = now + sk.cdMs;
 
+    const auraMult = now < (p.auraUntil || 0) ? 1.35 : 1.0;
+
     if (sk.buffMs) {
       p.auraUntil = now + sk.buffMs;
-      io.emit('combat:vfx', { x: p.x, z: p.z, tx: p.x, tz: p.z, color: sk.color });
-      return;
-    }
-    if (sk.healPct) {
-      p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * sk.healPct));
-      p.shield = Math.round(p.maxHp * (sk.shieldPct || 0));
-      io.emit('combat:vfx', { x: p.x, z: p.z, tx: p.x, tz: p.z, color: sk.color });
-      return;
+      io.emit('combat:vfx', { x: p.x, z: p.z, tx: p.x, tz: p.z, color: sk.color, kind: 'aura' });
     }
 
-    const auraMult = now < (p.auraUntil || 0) ? 1.35 : 1.0;
+    if (sk.healPct || sk.shieldPct) {
+      const healed = sk.healPct ? Math.round(p.maxHp * sk.healPct * (p.classKey === 'priest' ? auraMult : 1.0)) : 0;
+      if (healed > 0) {
+        p.hp = Math.min(p.maxHp, p.hp + healed);
+        io.emit('combat:dmg', { x: p.x, z: p.z, amount: healed, isCrit: p.classKey === 'priest', enemyHit: false, isHeal: true });
+      }
+      if (sk.shieldPct) {
+        p.shield = Math.max(p.shield, Math.round(p.maxHp * sk.shieldPct * auraMult));
+      }
+      io.emit('combat:vfx', { x: p.x, z: p.z, tx: p.x, tz: p.z, color: sk.color, kind: 'heal' });
+    }
+
+    if (!sk.coeff) return;
+
     const hits = sk.hits || 1;
     let totalDone = 0;
 
@@ -275,14 +358,13 @@ io.on('connection', (socket) => {
         totalDone += dmg;
         io.emit('combat:dmg', { x: bot.x, z: bot.z, amount: dmg, isCrit, enemyHit: false });
         if (bot.hp <= 0) {
-          io.emit('pvp:result', { targetId: socket.id, won: true });
           setTimeout(() => {
             const curBot = duelBots.get(socket.id);
             if (curBot) { curBot.hp = curBot.maxHp; curBot.x = 0; curBot.z = -7; }
           }, 2200);
         }
       }
-      io.emit('combat:vfx', { x: p.x, z: p.z, tx: bot.x, tz: bot.z, color: sk.color });
+      io.emit('combat:vfx', { x: p.x, z: p.z, tx: bot.x, tz: bot.z, color: sk.color, kind: 'strike' });
       return;
     }
 
@@ -295,7 +377,9 @@ io.on('connection', (socket) => {
     }
     pool.sort((a, b) => a.d - b.d);
 
-    const targets = sk.aoe ? pool.filter(t => t.d <= sk.range + 5.5) : pool.filter(t => t.d <= sk.range + 5.5).slice(0, 1);
+    const targets = sk.aoe
+      ? pool.filter(t => t.d <= sk.range + 5.5)
+      : pool.filter(t => t.d <= sk.range + 5.5).slice(0, 1);
     if (targets.length === 0) return;
 
     for (const t of targets) {
@@ -313,11 +397,11 @@ io.on('connection', (socket) => {
           dungeon.resetAt = now + 10000;
         }
       }
-      io.emit('combat:vfx', { x: p.x, z: p.z, tx: t.ref.x, tz: t.ref.z, color: sk.color });
+      io.emit('combat:vfx', { x: p.x, z: p.z, tx: t.ref.x, tz: t.ref.z, color: sk.color, kind: 'strike' });
     }
 
     if (totalDone > 0) {
-      const rec = dungeon.dps.get(p.id) || { name: p.name, totalDmg: 0, startedAt: now };
+      const rec = dungeon.dps.get(p.id) || { name: p.name, className: p.classLabel, totalDmg: 0, startedAt: now };
       rec.totalDmg += totalDone;
       dungeon.dps.set(p.id, rec);
     }
@@ -331,5 +415,5 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Multi-Room Dungeon + 1v1 PvP MMORPG running on port ${PORT}`);
+  console.log(`Skeleton Dungeon + Class Skills + 1v1 PvP MMORPG running on port ${PORT}`);
 });
