@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Sanctum 3D — Dungeon & 1v1 PvP</title>
+  <title>Catacombs 3D — Skeleton Dungeon & 1v1 PvP</title>
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -15,24 +15,20 @@
     #hud { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 
     #modeMenu {
-      position: fixed; inset: 0; z-index: 40; background: rgba(9, 13, 22, 0.86);
+      position: fixed; inset: 0; z-index: 40; background: rgba(9, 13, 22, 0.88);
       display: flex; align-items: center; justify-content: center; padding: 18px;
     }
     .menu-box {
-      width: 100%; max-width: 360px; background: #131c31; border: 1.5px solid #38bdf8;
+      width: 100%; max-width: 370px; background: #131c31; border: 1.5px solid #38bdf8;
       border-radius: 16px; padding: 20px; text-align: center;
     }
-    .menu-box input {
+    .menu-box input, .menu-box select {
       width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155;
-      background: #0b101d; color: #fff; font-size: 14px; margin: 10px 0 10px; outline: none;
+      background: #0b101d; color: #fff; font-size: 13.5px; margin-top: 10px; outline: none;
     }
-    .cls-pick {
-      width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid #334155;
-      background: #0b101d; color: #e2e8f0; font-size: 13px; margin-bottom: 12px; outline: none;
-    }
-    .mode-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .mode-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .choice-btn {
-      padding: 14px 10px; border-radius: 12px; border: none; color: #fff;
+      padding: 13px 10px; border-radius: 12px; border: none; color: #fff;
       font-weight: 800; font-size: 14px; cursor: pointer;
     }
     .btn-dungeon { background: linear-gradient(135deg, #0284c7, #2563eb); }
@@ -44,7 +40,7 @@
     }
     .room-pill {
       background: rgba(11, 16, 29, 0.84); border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 999px; padding: 6px 12px; font-size: 11.5px; font-weight: 800; pointer-events: none;
+      border-radius: 999px; padding: 6px 12px; font-size: 11px; font-weight: 800; pointer-events: none;
     }
     .mode-switch-btn {
       pointer-events: auto; background: #1e293b; border: 1px solid #38bdf8;
@@ -59,7 +55,7 @@
     .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f59e0b); transition: width 0.14s linear; }
 
     .dps-box {
-      position: fixed; top: 88px; left: 10px; width: 158px; z-index: 10;
+      position: fixed; top: 88px; left: 10px; width: 164px; z-index: 10;
       background: rgba(11, 16, 29, 0.78); border: 1px solid rgba(148,163,184,0.25);
       border-radius: 10px; padding: 7px 9px; font-size: 11px; pointer-events: none;
     }
@@ -77,15 +73,15 @@
 
     .skill-bar {
       position: fixed; right: 12px; bottom: 20px; z-index: 15;
-      display: grid; grid-template-columns: repeat(3, 54px); gap: 7px; pointer-events: auto;
+      display: grid; grid-template-columns: repeat(3, 56px); gap: 7px; pointer-events: auto;
     }
     .sk-btn {
-      width: 54px; height: 54px; border-radius: 14px;
-      background: rgba(15, 23, 42, 0.9); border: 1.5px solid #38bdf8;
+      width: 56px; height: 56px; border-radius: 14px;
+      background: rgba(15, 23, 42, 0.92); border: 1.5px solid #38bdf8;
       color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-size: 18px; cursor: pointer; position: relative;
+      font-size: 17px; cursor: pointer; position: relative;
     }
-    .sk-btn .lbl { font-size: 8px; color: #cbd5e1; margin-top: 1px; }
+    .sk-btn .lbl { font-size: 7.5px; color: #cbd5e1; margin-top: 1px; text-align: center; padding: 0 2px; }
     .sk-cd {
       position: absolute; inset: 0; border-radius: 13px; background: rgba(0,0,0,0.75);
       color: #fde047; font-size: 12px; font-weight: 800; display: none; align-items: center; justify-content: center;
@@ -109,30 +105,30 @@
 
   <div id="modeMenu">
     <div class="menu-box">
-      <h3 style="margin:0;color:#38bdf8">SELECT GAME MODE</h3>
-      <div style="font-size:12px;color:#94a3b8;margin-top:4px">Dungeon Rooms · 1v1 PvP · WoW × Cabal Skills</div>
+      <h3 style="margin:0;color:#38bdf8">CATACOMBS OF THE SKELETONS</h3>
+      <div style="font-size:12px;color:#94a3b8;margin-top:4px">Choose Class & Mode · WoW × Cabal Combat</div>
       <input id="playerNameInput" placeholder="Your character name..." maxlength="14" />
-      <select id="adventurerModelSelect" class="cls-pick" onchange="setHeroModelKey(this.value)">
-        <option value="knight">Knight (Knight.glb)</option>
-        <option value="barbarian">Barbarian (Barbarian.glb)</option>
-        <option value="mage">Mage (Mage.glb)</option>
-        <option value="ranger">Ranger (Ranger.glb)</option>
+      <select id="classSelect" onchange="onClassSelect(this.value)">
+        <option value="blader">⚔️ Blader — Sword Combos & Battle Aura</option>
+        <option value="wizard">🔮 Wizard — Arcane & Frost Magic</option>
+        <option value="slayer">🗡️ Slayer — Big Greatsword Heavy Strikes</option>
+        <option value="priest">💚 Priest — Support, Heals & Shields</option>
       </select>
       <div class="mode-choices">
-        <button type="button" class="choice-btn btn-dungeon" onclick="chooseMode('dungeon')">🏰 DUNGEON</button>
+        <button type="button" class="choice-btn btn-dungeon" onclick="chooseMode('dungeon')">💀 DUNGEON</button>
         <button type="button" class="choice-btn btn-pvp" onclick="chooseMode('pvp_1v1')">⚔️ PVP 1V1</button>
       </div>
     </div>
   </div>
 
   <div class="top-bar">
-    <div id="roomHud" class="room-pill">Mode: Dungeon · Entry Hall</div>
-    <button type="button" class="mode-switch-btn" onclick="openMenu()">☰ Mode Menu</button>
+    <div id="roomHud" class="room-pill">Blader · Dungeon · Entry Gate</div>
+    <button type="button" class="mode-switch-btn" onclick="openMenu()">☰ Class & Mode</button>
   </div>
 
   <div class="boss-wrap">
     <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;text-shadow:0 1px 3px #000">
-      <span id="targetTitle">Arch-Lich Malakor (Lv.16)</span>
+      <span id="targetTitle">Lord Vael, Sovereign Skeleton (Lv.18)</span>
       <span id="targetPct">100%</span>
     </div>
     <div class="boss-bg"><div id="targetFill" class="boss-fill"></div></div>
@@ -140,44 +136,72 @@
 
   <div class="dps-box">
     <div style="font-weight:800;color:#38bdf8;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:3px">LIVE DPS METER</div>
-    <div id="dpsRows">Fight in Dungeon to parse...</div>
+    <div id="dpsRows">Fight skeletons to parse...</div>
   </div>
 
   <div id="joyBase" class="joy-base"><div id="joyThumb" class="joy-thumb"></div></div>
   <div id="skillBar" class="skill-bar"></div>
 
   <script>
+    // Flat files inside public/models/ — update skeleton filenames to match your exact .glb files
     const MODEL_ASSETS = {
-  barbarian: '/models/Barbarian.glb',
-  knight: '/models/Knight.glb',
-  mage: '/models/Mage.glb',
-  ranger: '/models/Ranger.glb',
-  skeleton: '/models/Skeleton_Warrior.glb',
-  skeleton_mage: '/models/Skeleton_Mage.glb',
-  skeleton_rogue: '/models/Skeleton_Rogue.glb',
-  anim_movement: '/models/Rig_Medium_MovementBasic.glb',
-  anim_general: '/models/Rig_Medium_General.glb'
-};
+      blader: '/models/Knight.glb',
+      wizard: '/models/Mage.glb',
+      slayer: '/models/Barbarian.glb',
+      priest: '/models/Ranger.glb',
+      skeleton_warrior: '/models/Skeleton_Warrior.glb',
+      skeleton_rogue: '/models/Skeleton_Rogue.glb',
+      skeleton_mage: '/models/Skeleton_Mage.glb',
+      skeleton_lord: '/models/Skeleton_Warrior.glb',
+      anim_movement: '/models/Rig_Medium_MovementBasic.glb',
+      anim_general: '/models/Rig_Medium_General.glb'
+    };
 
-    const DEFAULT_SKILLS = [
-      { id: 's1', key: '1', name: 'Crescent Slash', icon: '⚔️', cdMs: 950, color: 0x38bdf8 },
-      { id: 's2', key: '2', name: 'Twin Combo', icon: '⚡', cdMs: 2400, color: 0xf97316 },
-      { id: 's3', key: '3', name: 'Mortal Cleave', icon: '🩸', cdMs: 4500, color: 0xef4444 },
-      { id: 's4', key: '4', name: 'Frost Nova', icon: '❄️', cdMs: 7500, color: 0x67e8f9 },
-      { id: 's5', key: '5', name: 'Battle Aura', icon: '🔥', cdMs: 12000, color: 0xfacc15 },
-      { id: 's6', key: '6', name: 'Healing Ward', icon: '💚', cdMs: 7500, color: 0x22c55e }
-    ];
+    const CLASS_SKILLS = {
+      blader: [
+        { id: 'b1', key: '1', name: 'Crescent Slash', icon: '⚔️', cdMs: 900, color: 0x38bdf8 },
+        { id: 'b2', key: '2', name: 'Blade Combo', icon: '⚡', cdMs: 2200, color: 0xf97316 },
+        { id: 'b3', key: '3', name: 'Phantom Edge', icon: '🌀', cdMs: 4400, color: 0x60a5fa },
+        { id: 'b4', key: '4', name: 'Crimson Sever', icon: '🗡️', cdMs: 7200, color: 0xef4444 },
+        { id: 'b5', key: '5', name: 'Battle Aura', icon: '🔥', cdMs: 12000, color: 0xfacc15 },
+        { id: 'b6', key: '6', name: 'Evasive Ward', icon: '🛡️', cdMs: 8000, color: 0x22c55e }
+      ],
+      wizard: [
+        { id: 'w1', key: '1', name: 'Arcane Bolt', icon: '🔮', cdMs: 950, color: 0xa855f7 },
+        { id: 'w2', key: '2', name: 'Frost Nova', icon: '❄️', cdMs: 3200, color: 0x67e8f9 },
+        { id: 'w3', key: '3', name: 'Chain Lightning', icon: '⚡', cdMs: 4800, color: 0x38bdf8 },
+        { id: 'w4', key: '4', name: 'Meteor Burst', icon: '☄️', cdMs: 8200, color: 0xf97316 },
+        { id: 'w5', key: '5', name: 'Astral Aura', icon: '✨', cdMs: 12500, color: 0xc084fc },
+        { id: 'w6', key: '6', name: 'Mana Barrier', icon: '💠', cdMs: 8000, color: 0x22c55e }
+      ],
+      slayer: [
+        { id: 'sl1', key: '1', name: 'Greatsword Cleave', icon: '🗡️', cdMs: 1100, color: 0xf97316 },
+        { id: 'sl2', key: '2', name: 'Execution Slam', icon: '💥', cdMs: 3000, color: 0xef4444 },
+        { id: 'sl3', key: '3', name: 'Whirlwind Blade', icon: '🌪️', cdMs: 5000, color: 0x38bdf8 },
+        { id: 'sl4', key: '4', name: 'Ruin Breaker', icon: '🔥', cdMs: 8500, color: 0xfacc15 },
+        { id: 'sl5', key: '5', name: 'Berserk Aura', icon: '💢', cdMs: 13000, color: 0xf43f5e },
+        { id: 'sl6', key: '6', name: 'Iron Resolve', icon: '🛡️', cdMs: 8500, color: 0x22c55e }
+      ],
+      priest: [
+        { id: 'p1', key: '1', name: 'Holy Smite', icon: '☀️', cdMs: 1000, color: 0xfde047 },
+        { id: 'p2', key: '2', name: 'Greater Heal', icon: '💚', cdMs: 2800, color: 0x22c55e },
+        { id: 'p3', key: '3', name: 'Sanctuary Nova', icon: '✨', cdMs: 5500, color: 0x4ade80 },
+        { id: 'p4', key: '4', name: 'Judgment Ray', icon: '⚡', cdMs: 6500, color: 0x38bdf8 },
+        { id: 'p5', key: '5', name: 'Spirit Aura', icon: '🕊️', cdMs: 12000, color: 0x34d399 },
+        { id: 'p6', key: '6', name: 'Divine Aegis', icon: '🛡️', cdMs: 8500, color: 0x67e8f9 }
+      ]
+    };
 
     const socket = typeof io === 'function' ? io({ reconnectionAttempts: 10, timeout: 10000 }) : null;
     const gltfLoader = (typeof THREE !== 'undefined' && THREE.GLTFLoader) ? new THREE.GLTFLoader() : null;
     const glbTemplateCache = new Map();
     const animClipCache = new Map();
 
-    let selectedHeroKey = 'knight';
+    let currentClass = 'blader';
     let currentMode = 'dungeon';
     let playerName = 'Adventurer';
     let myId = null;
-    let skills = DEFAULT_SKILLS.slice();
+    let skills = CLASS_SKILLS.blader.slice();
     let cdEnds = {};
     let pos = { x: 0, z: 11, rotY: Math.PI };
     let moveGoal = null;
@@ -192,8 +216,8 @@
     renderer.outputEncoding = THREE.sRGBEncoding;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c111d);
-    scene.fog = new THREE.FogExp2(0x0c111d, 0.015);
+    scene.background = new THREE.Color(0x0b0f19);
+    scene.fog = new THREE.FogExp2(0x0b0f19, 0.015);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 150);
     scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.0));
@@ -204,7 +228,7 @@
     const dungeonWorldGroup = new THREE.Group();
     scene.add(dungeonWorldGroup);
 
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x283548, roughness: 0.85 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.85 });
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
 
@@ -260,8 +284,8 @@
       }, undefined, () => {});
     }
 
-    function applyCharacterGlb(heroKey, group, heightTarget) {
-      const url = MODEL_ASSETS[heroKey];
+    function attachGlbModel(assetKey, group, heightTarget) {
+      const url = MODEL_ASSETS[assetKey];
       if (!url || !gltfLoader) return;
       const mount = (gltf) => {
         while (group.children.length > 0) group.remove(group.children[0]);
@@ -283,11 +307,14 @@
       else gltfLoader.load(url, (g) => { glbTemplateCache.set(url, g); mount(g); }, undefined, () => {});
     }
 
-    function createAdventurerMesh(heroKey, isRival = false) {
+    function createClassHeroMesh(classKey, isRival = false) {
       const g = new THREE.Group();
+      const colorMap = { blader: 0x38bdf8, wizard: 0xa855f7, slayer: 0xf97316, priest: 0x22c55e };
+      const bodyColor = isRival ? 0xef4444 : (colorMap[classKey] || 0x38bdf8);
+
       const torso = new THREE.Mesh(
         new THREE.CylinderGeometry(0.42, 0.54, 1.25, 10),
-        new THREE.MeshStandardMaterial({ color: isRival ? 0xef4444 : 0x38bdf8 })
+        new THREE.MeshStandardMaterial({ color: bodyColor })
       );
       torso.position.y = 0.85;
       const head = new THREE.Mesh(
@@ -295,13 +322,21 @@
         new THREE.MeshStandardMaterial({ color: 0xfde2c4 })
       );
       head.position.y = 1.82;
+
+      // Class weapon silhouette (bigger blade for Slayer, staff/wand for Wizard/Priest, sword for Blader)
+      const isBigSword = classKey === 'slayer';
+      const isCaster = classKey === 'wizard' || classKey === 'priest';
       const weapon = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.16, 1.55),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.4 })
+        isCaster
+          ? new THREE.CylinderGeometry(0.08, 0.08, 2.0, 8)
+          : new THREE.BoxGeometry(isBigSword ? 0.26 : 0.15, isBigSword ? 0.24 : 0.15, isBigSword ? 2.3 : 1.55),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45 })
       );
-      weapon.position.set(0.62, 1.15, 0.45);
+      weapon.position.set(0.65, isCaster ? 1.15 : 1.15, isCaster ? 0.25 : 0.55);
+      if (isCaster) weapon.rotation.x = Math.PI / 6;
+
       const aura = new THREE.Mesh(
-        new THREE.RingGeometry(0.75, 0.95, 24),
+        new THREE.RingGeometry(0.75, 0.98, 24),
         new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
       );
       aura.rotation.x = -Math.PI / 2;
@@ -309,35 +344,27 @@
       aura.visible = false;
       aura.name = 'auraRing';
       g.add(torso, head, weapon, aura);
-      applyCharacterGlb(isRival ? 'barbarian' : heroKey, g, 2.05);
+      attachGlbModel(classKey, g, isBigSword ? 2.2 : 2.05);
       return g;
     }
 
-    function createCreatureMesh(archetype) {
+    function createSkeletonMesh(archetype) {
       const g = new THREE.Group();
-      if (archetype === 'lich') {
-        const robe = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.4, 10), new THREE.MeshStandardMaterial({ color: 0x581c87 }));
-        robe.position.y = 1.7;
-        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 12), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
-        skull.position.y = 3.65;
-        g.add(robe, skull);
-      } else if (archetype === 'slime') {
-        const s = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.25 }));
-        s.position.y = 0.8;
-        g.add(s);
-      } else if (archetype === 'golem') {
-        const gl = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1), new THREE.MeshStandardMaterial({ color: 0x78716c }));
-        gl.position.y = 1.1;
-        g.add(gl);
-      } else if (archetype === 'goblin') {
-        const gb = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 1.35, 8), new THREE.MeshStandardMaterial({ color: 0x65a30d }));
-        gb.position.y = 0.7;
-        g.add(gb);
-      } else {
-        const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
-        sk.position.y = 0.9;
-        g.add(sk);
-      }
+      const isBoss = archetype === 'skeleton_lord';
+      const boneColor = archetype === 'skeleton_mage' ? 0xc4b5fd : (archetype === 'skeleton_rogue' ? 0x94a3b8 : 0xe2e8f0);
+
+      const ribs = new THREE.Mesh(
+        new THREE.CylinderGeometry(isBoss ? 0.85 : 0.42, isBoss ? 1.0 : 0.52, isBoss ? 2.8 : 1.75, 8),
+        new THREE.MeshStandardMaterial({ color: boneColor })
+      );
+      ribs.position.y = isBoss ? 1.5 : 0.9;
+      const skull = new THREE.Mesh(
+        new THREE.SphereGeometry(isBoss ? 0.72 : 0.38, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+      );
+      skull.position.y = isBoss ? 3.25 : 2.0;
+      g.add(ribs, skull);
+      attachGlbModel(archetype, g, isBoss ? 3.8 : 2.0);
       return g;
     }
 
@@ -359,7 +386,7 @@
       };
     }
 
-    function spawnDamageText(x, y, z, amount, isCrit, enemyHit) {
+    function spawnDamageText(x, y, z, amount, isCrit, enemyHit, isHeal = false) {
       if (document.querySelectorAll('.pop-dmg').length > 24) return;
       const pt = toScreenCoords(x, y, z);
       if (!pt) return;
@@ -368,14 +395,14 @@
       el.style.left = (pt.x + (Math.random() * 28 - 14)) + 'px';
       el.style.top = pt.y + 'px';
       el.style.fontSize = isCrit ? '20px' : '15px';
-      el.style.color = enemyHit ? '#f87171' : (isCrit ? '#fde047' : '#e0f2fe');
-      el.textContent = enemyHit ? `-${amount}` : `${amount}${isCrit ? '!' : ''}`;
+      el.style.color = isHeal ? '#4ade80' : (enemyHit ? '#f87171' : (isCrit ? '#fde047' : '#e0f2fe'));
+      el.textContent = isHeal ? `+${amount}` : (enemyHit ? `-${amount}` : `${amount}${isCrit ? '!' : ''}`);
       document.getElementById('hud').appendChild(el);
       setTimeout(() => el.remove(), 800);
     }
 
     function spawnOrbShot(x, z, tx, tz, color) {
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshBasicMaterial({ color }));
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color }));
       const from = new THREE.Vector3(x, 1.2, z);
       const to = new THREE.Vector3(tx, 1.4, tz);
       orb.position.copy(from);
@@ -383,21 +410,20 @@
       fxList.push({ mesh: orb, from, to, t: 0 });
     }
 
-    let myHeroMesh = createAdventurerMesh(selectedHeroKey, false);
+    let myHeroMesh = createClassHeroMesh(currentClass, false);
     myHeroMesh.position.set(pos.x, 0, pos.z);
     scene.add(myHeroMesh);
     const myHeroTag = addNameplate('You', '#fde047');
 
-    function setHeroModelKey(newKey) {
-      selectedHeroKey = newKey;
+    function rebuildMyHeroMesh() {
       scene.remove(myHeroMesh);
-      myHeroMesh = createAdventurerMesh(selectedHeroKey, false);
+      myHeroMesh = createClassHeroMesh(currentClass, false);
       myHeroMesh.position.set(pos.x, 0, pos.z);
       scene.add(myHeroMesh);
     }
 
     function renderSkillBar(list) {
-      skills = (Array.isArray(list) && list.length > 0) ? list : DEFAULT_SKILLS.slice();
+      skills = (Array.isArray(list) && list.length > 0) ? list : (CLASS_SKILLS[currentClass] || CLASS_SKILLS.blader).slice();
       document.getElementById('skillBar').innerHTML = skills.map(sk => `
         <button type="button" class="sk-btn" onclick="event.stopPropagation();castSkill('${sk.id}')">
           <div>${sk.icon}</div>
@@ -406,13 +432,22 @@
         </button>
       `).join('');
     }
-    renderSkillBar(DEFAULT_SKILLS);
+    renderSkillBar(CLASS_SKILLS.blader);
+
+    function onClassSelect(cls) {
+      currentClass = CLASS_SKILLS[cls] ? cls : 'blader';
+      cdEnds = {};
+      renderSkillBar(CLASS_SKILLS[currentClass]);
+      rebuildMyHeroMesh();
+    }
 
     function openMenu() {
       document.getElementById('modeMenu').style.display = 'flex';
     }
 
     function chooseMode(mode) {
+      const sel = document.getElementById('classSelect');
+      currentClass = (sel && CLASS_SKILLS[sel.value]) ? sel.value : 'blader';
       currentMode = mode === 'pvp_1v1' ? 'pvp_1v1' : 'dungeon';
       const inp = document.getElementById('playerNameInput');
       playerName = (inp && inp.value.trim()) ? inp.value.trim().slice(0, 14) : 'Adventurer';
@@ -420,9 +455,12 @@
       pos.x = 0;
       pos.z = currentMode === 'dungeon' ? 11 : 7;
       moveGoal = null;
+      cdEnds = {};
+      renderSkillBar(CLASS_SKILLS[currentClass]);
+      rebuildMyHeroMesh();
       document.getElementById('modeMenu').style.display = 'none';
       if (socket && socket.connected) {
-        socket.emit('player:enter', { name: playerName, mode: currentMode });
+        socket.emit('player:enter', { name: playerName, classKey: currentClass, mode: currentMode });
       }
     }
 
@@ -495,22 +533,25 @@
 
     if (socket) {
       socket.on('connect', () => {
-        socket.emit('player:enter', { name: playerName, mode: currentMode });
+        socket.emit('player:enter', { name: playerName, classKey: currentClass, mode: currentMode });
       });
       socket.on('player:joined', ({ player, skills: skList }) => {
         myId = player.id;
+        currentClass = player.classKey || currentClass;
         currentMode = player.mode;
         pos.x = player.x;
         pos.z = player.z;
         myHeroTag.textContent = player.name;
         renderSkillBar(skList);
+        rebuildMyHeroMesh();
       });
       socket.on('world:state', (st) => {
         worldSnap = st;
         const meNow = (st.players || []).find(p => p.id === myId);
-        const roomLabel = meNow ? meNow.room : 'Entry Hall';
+        const roomLabel = meNow ? meNow.room : 'Entry Gate';
+        const clsTitle = meNow ? meNow.classLabel : currentClass.toUpperCase();
         document.getElementById('roomHud').textContent =
-          `Mode: ${currentMode === 'pvp_1v1' ? 'PvP 1v1' : 'Dungeon'} · ${roomLabel}`;
+          `${clsTitle} · ${currentMode === 'pvp_1v1' ? 'PvP 1v1' : 'Dungeon'} · ${roomLabel}`;
 
         if (currentMode === 'pvp_1v1') {
           const rival = (st.duelBots || []).find(b => b.ownerId === myId);
@@ -529,11 +570,11 @@
         }
 
         document.getElementById('dpsRows').innerHTML = (!st.dpsBoard || st.dpsBoard.length === 0)
-          ? '<div style="color:#64748b">Fight in Dungeon to parse...</div>'
+          ? '<div style="color:#64748b">Fight skeletons to parse...</div>'
           : st.dpsBoard.map((r, i) => `<div class="dps-line"><span>${i + 1}. ${r.name}</span><b style="color:#fde047">${r.dps.toLocaleString()}/s</b></div>`).join('');
       });
-      socket.on('combat:dmg', ({ x, z, amount, isCrit, enemyHit }) => {
-        spawnDamageText(x, enemyHit ? 2.1 : 2.9, z, amount.toLocaleString(), isCrit, enemyHit);
+      socket.on('combat:dmg', ({ x, z, amount, isCrit, enemyHit, isHeal }) => {
+        spawnDamageText(x, enemyHit ? 2.1 : 2.9, z, amount.toLocaleString(), isCrit, enemyHit, isHeal);
       });
       socket.on('combat:vfx', ({ x, z, tx, tz, color }) => {
         spawnOrbShot(x, z, tx ?? x, tz ?? z, color);
@@ -566,10 +607,10 @@
 
       let vx = joy.x;
       let vz = joy.y;
-      if (keysDown['w'] || keysDown['arrowup']) vz -= 1;
-      if (keysDown['s'] || keysDown['arrowdown']) vz += 1;
-      if (keysDown['a'] || keysDown['arrowleft']) vx -= 1;
-      if (keysDown['d'] || keysDown['arrowright']) vx += 1;
+      if (pressedKeysSafe('w') || pressedKeysSafe('arrowup')) vz -= 1;
+      if (pressedKeysSafe('s') || pressedKeysSafe('arrowdown')) vz += 1;
+      if (pressedKeysSafe('a') || pressedKeysSafe('arrowleft')) vx -= 1;
+      if (pressedKeysSafe('d') || pressedKeysSafe('arrowright')) vx += 1;
 
       if (Math.hypot(vx, vz) > 0.04) {
         const len = Math.hypot(vx, vz) || 1;
@@ -618,7 +659,7 @@
         if (p.id === myId) continue;
         let item = remoteHeroMap.get(p.id);
         if (!item) {
-          item = { mesh: createAdventurerMesh(selectedHeroKey, false), tag: addNameplate(p.name, '#38bdf8') };
+          item = { mesh: createClassHeroMesh(p.classKey || 'blader', false), tag: addNameplate(p.name, '#38bdf8') };
           scene.add(item.mesh);
           remoteHeroMap.set(p.id, item);
         }
@@ -641,7 +682,7 @@
           if (!m.alive) continue;
           let item = mobMap.get(m.id);
           if (!item) {
-            item = { mesh: createCreatureMesh(m.archetype), tag: addNameplate(`${m.name} Lv.${m.lv}`, '#fcd34d') };
+            item = { mesh: createSkeletonMesh(m.archetype), tag: addNameplate(`${m.name} Lv.${m.lv}`, '#fcd34d') };
             item.mesh.position.set(m.x, 0, m.z);
             scene.add(item.mesh);
             mobMap.set(m.id, item);
@@ -654,12 +695,12 @@
         const b = worldSnap.dungeon.boss;
         if (b) {
           if (!bossObj) {
-            bossObj = { mesh: createCreatureMesh(b.archetype), tag: addNameplate(b.name, '#fca5a5') };
+            bossObj = { mesh: createSkeletonMesh(b.archetype), tag: addNameplate(b.name, '#fca5a5') };
             scene.add(bossObj.mesh);
           }
           bossObj.mesh.visible = b.alive;
           bossObj.mesh.position.set(b.x, 0, b.z);
-          const bSc = toScreenCoords(b.x, 4.3, b.z);
+          const bSc = toScreenCoords(b.x, 4.1, b.z);
           if (bSc && b.alive) { bossObj.tag.style.display = 'block'; bossObj.tag.style.left = bSc.x + 'px'; bossObj.tag.style.top = bSc.y + 'px'; }
           else bossObj.tag.style.display = 'none';
         }
@@ -671,7 +712,7 @@
       const myRival = isPvp ? (worldSnap.duelBots || []).find(b => b.ownerId === myId) : null;
       if (myRival && myRival.hp > 0) {
         if (!rivalBotObj) {
-          rivalBotObj = { mesh: createAdventurerMesh('barbarian', true), tag: addNameplate(myRival.name, '#f87171') };
+          rivalBotObj = { mesh: createClassHeroMesh(myRival.classKey || 'slayer', true), tag: addNameplate(myRival.name, '#f87171') };
           scene.add(rivalBotObj.mesh);
         }
         rivalBotObj.mesh.visible = true;
@@ -707,6 +748,11 @@
 
       renderer.render(scene, camera);
     }
+
+    function pressedKeysSafe(k) {
+      return Boolean(keysDown && keysDown[k]);
+    }
+
     requestAnimationFrame(loop);
   </script>
 </body>
